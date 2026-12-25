@@ -45,7 +45,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func showSettings() {
         if settings == nil {
-            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 545, height: 527),
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 545, height: 597),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: .aqua)
             window.title = "Agent Dock"

@@ -71,3 +71,84 @@ def probe(root: Path):
             result["unknown"] += 1
             result["status"] = "partial"
     return result
+
+
+def current(directory, now=None):
+    import time
+    try:
+        if directory.is_symlink() or directory.parent.is_symlink() or not (directory/"enabled.json").is_file():
+            return None
+        data = _load(directory/"live.json")
+        if (isinstance(data, dict) and isinstance(data.get("host"), str) and SESSION.fullmatch(data["host"])
+                and isinstance(data.get("rows"), list) and type(data.get("at")) is int
+                and -2 <= (time.time() if now is None else now) - data["at"]/1000 <= 10):
+            return data
+    except (OSError, ValueError, RecursionError, OverflowError):
+        pass
+    return None
+
+
+def rows(directory, now):
+    import providers
+    live = current(directory, now)
+    if not live:
+        return []
+    result = {}
+    for item in live["rows"]:
+        if not isinstance(item, dict):
+            continue
+        sid, turn, phase, notice, stamp = (item.get(k, "") for k in ("id", "turn", "phase", "notice", "stamp"))
+        if not all(isinstance(x, str) for x in (sid, turn, phase, notice)):
+            continue
+        if not SESSION.fullmatch(sid) or not SESSION.fullmatch(turn) or type(stamp) is not int:
+            continue
+        if phase not in providers.ENDED | providers.WAIT | {"running"} or stamp > (now + 2)*1000:
+            continue
+        if phase in providers.ENDED and now - stamp//1000 > providers.RECENT:
+            continue
+        if notice and not SESSION.fullmatch(notice):
+            continue
+        result[sid] = providers.row("dsh", sid, turn, phase, stamp//1000, "Harness", live["host"], notice)
+    return list(result.values())
+
+
+def activate():
+    import os
+    import subprocess
+    import sys
+    if sys.platform == "win32":
+        os.startfile("dsh://open")
+        return
+    command = (["/usr/bin/open", "-b", "com.deepseek.dsh", "dsh://open"] if sys.platform == "darwin"
+               else ["xdg-open", "dsh://open"])
+    subprocess.run(command, check=True, timeout=3, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
+def focus(directory, key, turn, target, foreground=activate):
+    import integrations
+    import subprocess
+    import time
+    import uuid
+    if not any((r["id"], r["turn"], r["target"]) == (key, turn, target)
+               for r in rows(directory, int(time.time()))):
+        return "stale"
+    sid = key.split(":", 1)[1]
+    nonce = uuid.uuid4().hex
+    request = directory / "request.json"
+    try:
+        foreground()
+        before = request.read_bytes() if request.is_file() and not request.is_symlink() else None
+        payload = dict(id=sid, turn=turn.split(":")[-1], instance=target, nonce=nonce,
+                       until=int(time.time()*1000) + 5500)
+        integrations.replace(request, before, json.dumps(payload).encode())
+        deadline = time.monotonic() + 5.7
+        while time.monotonic() < deadline:
+            try:
+                if _load(directory / "reply.json") == dict(id=sid, nonce=nonce, host=target):
+                    return "focused"
+            except (OSError, ValueError):
+                pass
+            time.sleep(.075)
+        return "timeout"
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return "unavailable"

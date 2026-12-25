@@ -9,6 +9,7 @@ import sys
 
 import configure
 import integrations
+import harness_install
 
 MAC = sys.platform == "darwin"
 ROOT = Path.home()
@@ -22,6 +23,7 @@ LABELS = {"claude": "Claude Code", "opencode": "OpenCode",
           "codex": "Codex · VS Code" if MAC else "Codex"}
 if MAC:
     LABELS["companion"] = "VS Code Companion"
+LABELS["dsh"] = "DeepSeek Harness"
 
 
 def extensions():
@@ -98,6 +100,15 @@ def status(key):
     def item(state, detail, active=False):
         return dict(key=key, label=LABELS[key], state=state, detail=detail, active=active)
     try:
+        if key == "dsh":
+            mark = ROOT / ".agent-dock/harness/enabled.json"
+            if not mark.is_file():
+                return item("off", "桌面会话、交互提醒和精确跳转")
+            if any(before != after for _, before, after in harness_install.plans(ROOT, RESOURCE, True)):
+                return item("repair", "请修复本地 Harness 插件", True)
+            import harness
+            online = harness.current(mark.parent) is not None
+            return item("on", "已连接桌面客户端" if online else "已安装，等待 Harness 重启或连接", True)
         if key == "companion":
             installed = extensions()
             old = any(k in installed for k in OLD)
@@ -136,7 +147,9 @@ def change(keys, action):
     enable = action in ("enable", "repair")
     if action == "repair":
         keys = [k for k in keys if status(k)["state"] in ("on", "repair")]
-    plans = [prepare(k, enable) for k in keys if k != "companion"]
+    plans = [prepare(k, enable) for k in keys if k not in ("companion", "dsh")]
+    if "dsh" in keys:
+        plans.extend(harness_install.plans(ROOT, RESOURCE, enable))
     if MAC and "codex" in keys and enable and "openai.chatgpt" not in extensions():
         raise ValueError("请先安装官方 Codex 扩展")
     written = []

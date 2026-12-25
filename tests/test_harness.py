@@ -52,3 +52,70 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(probe(self.root), {"status": "unavailable"})
         self.index(["../../outside"])
         self.assertEqual(probe(self.root), {"status": "unavailable"})
+
+
+class IntegrationTests(unittest.TestCase):
+    def setUp(self):
+        import time
+        import uuid
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        self.directory = self.root / ".agent-dock/harness"
+        self.directory.mkdir(parents=True)
+        self.now = int(time.time())
+        self.item = dict(id=str(uuid.uuid4()), turn=str(uuid.uuid4()), phase="approval",
+                         stamp=self.now*1000, notice=str(uuid.uuid4()))
+        self.live = dict(host=str(uuid.uuid4()), at=self.now*1000, rows=[self.item])
+        self.write("enabled", {})
+        self.write("live", self.live)
+
+    def write(self, name, data):
+        (self.directory / (name+".json")).write_text(json.dumps(data))
+
+    def test_heartbeat_and_filter(self):
+        from harness import rows
+        from providers import collect
+        data, _ = collect(self.directory.parent, self.now, self.root / "missing")
+        self.assertEqual([(row["app"], row["phase"]) for row in data], [("dsh", "approval")])
+        self.assertEqual(rows(self.directory, self.now + 11), [])
+        self.item["id"] = "../bad"
+        self.write("live", self.live)
+        self.assertEqual(rows(self.directory, self.now), [])
+
+    def test_focus(self):
+        import harness
+        from unittest.mock import patch
+        r, = harness.rows(self.directory, self.now)
+        def respond(_):
+            request = json.loads((self.directory / "request.json").read_text())
+            self.write("reply", dict(host=request["instance"], id=request["id"], nonce=request["nonce"]))
+        with patch("time.sleep", respond):
+            self.assertEqual(harness.focus(self.directory, r["id"], "changed", r["target"], self.fail), "stale")
+            self.assertEqual(harness.focus(self.directory, r["id"], r["turn"], r["target"], lambda: None), "focused")
+
+    def test_managed_install_and_removal(self):
+        import manager
+        from unittest.mock import patch
+        profile = self.root / ".dsh/profiles/desktop"
+        profile.mkdir(parents=True)
+        (profile / "package.json").write_text("{}")
+        config = profile / "cordis.patch.yml"
+        base = b"# user patch\n- id: sample\n  disabled: true\n"
+        config.write_bytes(base)
+        (self.directory / "enabled.json").unlink()
+        with patch.object(manager, "ROOT", self.root):
+            manager.change(["dsh"], "enable")
+            manager.change(["dsh"], "enable")
+            self.assertEqual(config.read_bytes().count(b"- insert:"), 1)
+            self.assertEqual(manager.status("dsh")["state"], "on")
+            plugin = profile / "node_modules/dsh-agent-dock/index.js"
+            original = plugin.read_bytes()
+            plugin.write_bytes(b"user edit")
+            with self.assertRaises(ValueError):
+                manager.change(["dsh"], "disable")
+            self.assertEqual(plugin.read_bytes(), b"user edit")
+            plugin.write_bytes(original)
+            manager.change(["dsh"], "disable")
+            self.assertFalse(plugin.exists())
+            self.assertEqual(config.read_bytes(), base)

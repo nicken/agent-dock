@@ -67,6 +67,20 @@ final class FloatingPanel: NSPanel {}
         precondition(Navigator.focusCode(tty, run: { _ in Data("focused\n".utf8) }).isEmpty)
         precondition(Navigator.focusCode(tty, run: { _ in Data("terminal-unconfirmed".utf8) }).contains("终端"))
         precondition(Navigator.jump(claude(id,""), failed: { _ in }).contains("无法唯一定位"))
+        let question = row("dsh:demo", "input", app: "dsh")
+        let result = row("dsh:demo", "completed", app: "dsh")
+        tick(50, [question])
+        precondition(shown == 6 && !board.folded && board.waiting == 1)
+        tick(52, [question])
+        precondition(shown == 6)
+        tick(54, [result])
+        precondition(shown == 7 && board.active == 0 && board.waiting == 0)
+        precondition(Snapshot(rows:[result]).current(row("dsh:demo","input",app:"dsh",turn:"2")) == nil)
+        precondition(Navigator.focusHarness(result, run: { args in
+            precondition(args == ["--focus-dsh", result.id, result.turn, result.target])
+            return Data("focused".utf8)
+        }).isEmpty)
+        precondition(!Navigator.focusHarness(result, run: { _ in Data("timeout".utf8) }).isEmpty)
         print("Panel notification pipeline and Claude routes OK")
     }
 }

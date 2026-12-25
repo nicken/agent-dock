@@ -7,7 +7,7 @@ struct SettingsTests {
         _ = NSApplication.shared
         let data = FileHandle.standardInput.readDataToEndOfFile()
         let report = try JSONDecoder().decode(Diagnostic.self, from: data)
-        precondition(Set(report.items.map(\.key)) == ["claude", "codex", "opencode", "companion"])
+        precondition(Set(report.items.map(\.key)) == ["claude", "codex", "opencode", "companion", "dsh"])
         let model = SettingsModel()
         model.rows = report.items
         model.version = report.version
@@ -21,6 +21,6 @@ struct SettingsTests {
             let bitmap = NSBitmapImageRep(cgImage: renderer.cgImage!)
             try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         }
-        print("Settings view layout and four integrations OK")
+        print("Settings view layout and five integrations OK")
     }
 }

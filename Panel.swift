@@ -163,7 +163,11 @@ final class Board: ObservableObject {
             return
         }
         scanning = true
-        if let window = jump?.bridgeWindow {
+        if jump?.app == "dsh" {
+            message = "正在定位 Harness 会话…"
+            noticeUntil = .distantPast
+            changed()
+        } else if let window = jump?.bridgeWindow {
             message = "正在定位 VS Code #\(window) 中的会话…"
             noticeUntil = .distantPast
             changed()
@@ -173,7 +177,10 @@ final class Board: ObservableObject {
         DispatchQueue.global(qos: .utility).async {
             let snap = Snapshot.read(watching: watched, finishing: finishing)
             let current = jump.flatMap { snap.current($0) }
-            let response = current.flatMap { $0.bridgeWindow != nil ? Navigator.focusCode($0) : nil }
+            let response = current.flatMap { row -> String? in
+                if row.app == "dsh" { return Navigator.focusHarness(row) }
+                return row.bridgeWindow != nil ? Navigator.focusCode(row) : nil
+            }
             DispatchQueue.main.async {
                 self.scanning = false
                 self.ready = true
@@ -308,7 +315,7 @@ struct PanelView: View {
         if board.rows.contains(where: { $0.app == "code" && !$0.exact && !$0.ended }) { return "基础监测 · 重载 VS Code 窗口启用实时状态" }
         if board.uncertain > 0 { return "待确认 · 长时间无新记录，可能仍在执行" }
         if board.rows.contains(where: { $0.ended }) { return "结束提醒保留 15 分钟" }
-        return "Agent Dock  ·  Codex  /  Claude Code  /  OpenCode"
+        return "Agent Dock  ·  本地会话监控"
     }
     var tab: some View {
         Button { board.expand(true) } label: {

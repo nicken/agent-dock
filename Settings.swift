@@ -11,6 +11,7 @@ struct Integration: Decodable, Identifiable {
     var glyph: String {
         switch key {
         case "claude": return "bubble.left.and.bubble.right"
+        case "dsh": return "bubble.left.and.text.bubble.right"
         case "opencode": return "terminal"
         case "codex": return "chevron.left.forwardslash.chevron.right"
         default: return "rectangle.connected.to.line.below"
@@ -112,7 +113,7 @@ struct SettingsPanel: View {
                 Spacer()
                 Button("修复已启用项") { model.run("repair", "all") }
             }
-        }.padding(24).frame(width: 545, height: 527)
+        }.padding(24).frame(width: 545, height: 597)
         .background(DockTheme.canvas)
         .foregroundStyle(DockTheme.ink)
         .tint(DockTheme.accent)
@@ -123,7 +124,7 @@ struct SettingsPanel: View {
             Button("取消", role: .cancel) {}
             Button("卸载", role: .destructive) { model.run("uninstall", "all") }
         } message: {
-            Text("将移除本工具的 Hook、OpenCode 插件、Codex 启动器设置和 VS Code 辅助扩展。保留应用、历史聊天和本机状态。")
+            Text("将移除本工具的 Hook、OpenCode 和 Harness 插件、Codex 启动器设置和 VS Code 辅助扩展。保留应用、历史聊天和本机状态。")
         }
     }
 }

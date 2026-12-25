@@ -16,8 +16,11 @@
 | Claude Code | 在用户目录 `.claude/settings.json` 增加本工具的状态 Hook | 仅移除匹配本安装路径的条目 |
 | OpenCode 2 | 增加 `.config/opencode/plugins/agent-dock.js` 收集审批和表单事件 | 仅移除内容相同的插件，基础只读监测可继续 |
 | Mac Codex | VS Code 默认用户设置的 `chatgpt.cliExecutable` 指向应用内的 `Contents/Resources/core/codex-bridge` | 撤销本工具的启动器设置，基础只读监测可继续 |
+| DeepSeek Harness | 在 `~/.dsh/profiles/desktop/node_modules/dsh-agent-dock` 安装本地插件，在同一配置目录的 `cordis.patch.yml` 增加一项 insert | 移除匹配的配置、标记和插件文件。已有自定义修改会被保留并报告冲突 |
 | Mac Companion | 安装随应用提供的一个本地 VSIX，ID 为 `agentdock.companion` | 卸载本工具的辅助扩展，保留官方扩展 |
 | Windows / Ubuntu Codex | 在 `.codex/hooks.json` 添加本工具的 Hook | 删除匹配本安装路径的条目 |
+
+Harness 启用、修复或停用后，在任务结束时正常重开桌面客户端。等到接入管理显示「已连接桌面客户端」。如需回退到 Beta 6，先在 Beta 7 里停用 Harness，旧版无法管理此插件。
 
 VS Code 接入面向本机标准版默认配置。启动器使用官方 Codex 扩展自带的程序。Companion 只在可信的本地工作区运行。它不修改 Ghostty 和 shell 配置，不向终端输入命令。Mac 首次切换外部终端可能出现系统自动化授权提示。不要为解决连接问题而关闭工作区信任保护。
 
@@ -47,6 +50,6 @@ CORE="$HOME/Applications/AgentDock.app/Contents/Resources/core/agentdock-core"
 "$CORE" --manage uninstall all
 ```
 
-每行均为独立示例。支持的名称为 claude、opencode、codex 以及 Mac 的 companion。修复只处理已检测到的接入。Windows 和 Ubuntu 的 enable 脚本用于一次启用三个来源，日常建议通过界面按需启用。
+每行均为独立示例。支持的名称为 claude、opencode、codex、dsh 以及 Mac 的 companion。修复只处理已检测到的接入。Windows 和 Ubuntu 的 enable 脚本用于一次启用三个来源，日常建议通过界面按需启用。
 
 若数据为空，核对当前账户、CODEX_HOME、CLAUDE_CONFIG_DIR、XDG_CONFIG_HOME 和 XDG_DATA_HOME。图形应用和终端可能使用不同环境变量。OpenCode 依赖新版 session_v2 表。Windows 系统可能拒绝窗口置前，Linux 的原生 Wayland 窗口不能通过 X11 保证定位。无法唯一匹配时，右键复制 ID 手动查找。OpenCode 同目录多终端问题继续挂起。

@@ -50,7 +50,13 @@ with tempfile.TemporaryDirectory() as tmp:
         cmd = [str(app/"runtime"/exe), "-IB", str(app/"monitor.py")]
         subprocess.run(cmd+["--ui-test"],env=env,check=True,timeout=20)
     assert json.loads(subprocess.check_output(cmd+["--probe-dsh"], env=env)) == {"status": "missing"}
-    sources = ["claude","opencode","codex"]
+    profile = home / ".dsh/profiles/desktop"
+    profile.mkdir(parents=True)
+    (profile / "package.json").write_text("{}")
+    patch = profile / "cordis.patch.yml"
+    original = b"- id: original\n  disabled: true\n"
+    patch.write_bytes(original)
+    sources = ["claude","opencode","codex","dsh"]
     def manage(*args):
         report = json.loads(subprocess.check_output(cmd+["--manage",*args], env=env))
         assert not report["error"], report
@@ -58,6 +64,8 @@ with tempfile.TemporaryDirectory() as tmp:
     for _ in range(2):
         states = manage("enable",*sources)
         assert all(states[k]=="on" for k in sources), states
+    assert patch.read_bytes().count(b"dsh-agent-dock") == 1
+    assert (profile / "node_modules/dsh-agent-dock/client.js").is_file()
     if target == "macOS":
         settings = home / "Library/Application Support/Code/User/settings.json"
         launcher = Path(json.loads(settings.read_bytes())["chatgpt.cliExecutable"])
@@ -86,6 +94,8 @@ with tempfile.TemporaryDirectory() as tmp:
     else:
         subprocess.run(installer+["uninstall"],env=env,input=b"UNINSTALL\n",check=True)
     assert not app.exists()
+    assert patch.read_bytes() == original
+    assert not (profile / "node_modules/dsh-agent-dock/index.js").exists()
     assert not (home/".config/opencode/plugins/agent-dock.js").exists()
     assert json.loads((home/".claude/settings.json").read_bytes()) == {}
     print(target, "package OK")

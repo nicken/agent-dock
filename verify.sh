@@ -3,6 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 python3 -B -m unittest discover -s tests
 node tests/plugin.mjs
+node tests/harness.mjs
 node tests/window.mjs
 node tests/terminal.mjs
 if [[ $(uname -s) = Darwin ]]; then

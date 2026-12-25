@@ -51,10 +51,10 @@ def show(panel):
             if item["active"]:
                 button(text="停用", command=lambda k=key: apply("disable", k)).grid(row=row, column=2)
         tk.Label(body, bg=BG, fg=RED if data["error"] else MUTED, text=data["error"] or data["navigation"], wraplength=450).grid(
-            row=10, column=0, columnspan=3, sticky="w", pady=10)
+            row=2*len(data["items"])+1, column=0, columnspan=3, sticky="w", pady=10)
         button(text="卸载全部接入", color=RED, command=lambda: apply("uninstall", "all")).grid(
-            row=11, column=0, sticky="w")
+            row=2*len(data["items"])+2, column=0, sticky="w")
         button(text="修复已启用项", command=lambda: apply("repair", "all")).grid(
-            row=11, column=1, columnspan=2, sticky="e")
+            row=2*len(data["items"])+2, column=1, columnspan=2, sticky="e")
 
     apply()

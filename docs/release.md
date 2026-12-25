@@ -57,6 +57,14 @@ Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -
 
 ## 发布门槛
 
-1. 从干净检出构建，运行单测、归档解压及启用撤销测试。在各目标系统运行 `python -B tests/smoke_package.py`，Ubuntu 无显示时用 `xvfb-run -a python3 -B tests/smoke_package.py`。测试仅使用隔离配置。GitHub Actions 工作流分三种系统构建和上传内部测试附件，不自动发布版本。
+1. 从干净检出构建，运行单测、归档解压及启用撤销测试。在各目标系统运行 `python -B tests/smoke_package.py`，Ubuntu 无显示时用 `xvfb-run -a python3 -B tests/smoke_package.py`。测试仅使用隔离配置。GitHub Actions 分三端构建并验证包内容。分支推送只做检查和归档，预发布标签另触发下述步骤。
 2. 实机逐项检查启动、中文字体、折叠拖动、两个项目同时运行、审批、完成单次弹出、复制或跳转、关闭和重启。回滚后复查原有配置。记录操作系统、客户端版本、失败项和已知限制。
 3. 检查包内无私有路径、会话或密钥，签名、公证和许可审查完成后再生成最终散列。先核对 `git status --short` 和 `git diff --check`，再建立标签。内部测试通过不代表正式发行。
+
+
+## GitHub 自动预发布
+
+1. 在独立发布仓库提交已核验的源码，推送 main。检查三端 desktop 和 stage 作业。stage 只收录三个白名单安装包，核对各自的 SHA-256，生成一份清单。
+2. 确认准许对外发布后，为该提交创建与 VERSION 完全一致的附注标签，例如 `v2.0.0-beta.7`。单独推送此标签。工作流重新构建，核对标签格式、版本、main 历史归属和三份清单。
+3. 仅 prerelease 作业有 contents 写权限。使用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 按已有标签建立预发布并上传三个安装包和 SHA256SUMS。失败时检查工作流日志及是否存在草稿，禁止移动已发标签或覆盖现有资产。版本内容有变动时递增版本。
+4. 下载发布资产后，在下载目录使用 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可用 `Get-FileHash -Algorithm SHA256` 对照目标文件。CI 与本地独立构建，请各自使用配套清单。

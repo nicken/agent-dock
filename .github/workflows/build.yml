@@ -2,6 +2,7 @@ name: Test and package Agent Dock
 on:
   push:
     branches: ['**']
+    tags: ['v*-beta.*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -34,6 +35,7 @@ jobs:
         run: |
           python -B -m unittest discover -s tests
           node tests/plugin.mjs
+          node tests/harness.mjs
       - name: Build native panel
         if: runner.os == 'macOS'
         run: |
@@ -68,3 +70,53 @@ jobs:
             dist/*.tar.gz
             dist/SHA256SUMS
           if-no-files-found: error
+
+  stage:
+    needs: desktop
+    runs-on: ubuntu-24.04
+    if: github.event_name == 'push'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: AgentDock-*
+          path: artifacts
+      - name: Check tag, version and package digests
+        run: |
+          tag="v$(cat VERSION)"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            git merge-base --is-ancestor HEAD origin/main
+            tag="$GITHUB_REF_NAME"
+          fi
+          python3 -B release.py "$tag"
+          (cd publish && sha256sum -c SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: verified-downloads
+          path: publish/
+          if-no-files-found: error
+
+  prerelease:
+    needs: stage
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency: prerelease-${{ github.ref }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-downloads
+          path: publish
+      - name: Publish verified desktop packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd publish && sha256sum -c SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --prerelease --title "Agent Dock $GITHUB_REF_NAME" \
+            --notes "测试版支持 macOS 14+ Apple Silicon、Windows 10/11 x64 和 Ubuntu 24.04 x64。下载对应系统安装包并核对 SHA256SUMS。Mac 仅本地签名，未经公证。Windows 未签名。请勿关闭系统安全防护。安装后从接入管理按需启用 DeepSeek Harness 等助手。详见 [版本记录](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_REF_NAME/CHANGELOG.md)。" \
+            publish/*.zip publish/*.tar.gz publish/SHA256SUMS

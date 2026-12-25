@@ -182,6 +182,11 @@ class Panel:
             current = collect()[0]
             if not any(all(r[k] == row[k] for k in ("id","turn","target")) for r in current):
                 return "会话已变化，请重试"
+            if row["app"] == "dsh":
+                import harness
+                outcome = harness.focus(STORE / "harness", row["id"], row["turn"], row["target"])
+                return {"focused": "", "stale": "会话已变化", "timeout": "未确认 Harness 会话"}.get(
+                    outcome, "无法唤起 Harness")
             return focus(row["target"])
         self.status = "正在确认窗口…"
         job = self.pool.submit(jump)

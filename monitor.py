@@ -499,6 +499,10 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--manage"]:
         import manager
         sys.exit(manager.cli(sys.argv[2:]))
+    if sys.argv[1:2] == ["--focus-dsh"]:
+        import harness
+        print(harness.focus(providers.STORE / "harness", *sys.argv[2:]) if len(sys.argv) == 5 else "stale")
+        sys.exit(0)
     if sys.argv[1:2] == ["--focus-terminal"]:
         print(focus_terminal(sys.argv[2]) if len(sys.argv) == 3 else "stale")
         sys.exit(0)

@@ -12,6 +12,7 @@ dir="$app/Contents"
 mkdir -p "$dir/MacOS" "$dir/Resources" "$stage/lib"
 cp Info.plist "$dir/Info.plist"
 cp VERSION LICENSE "$dir/Resources/"
+cp -R dsh-plugin "$dir/Resources/"
 cp codex-bridge "$stage/lib/codex_bridge.py"
 python3 -m PyInstaller --noconfirm --clean --log-level WARN --onedir --distpath "$stage/runtime" --workpath build/work --specpath build --name agentdock-core --paths "$stage/lib" --exclude-module tkinter --add-data "$PWD/opencode.js:." monitor.py
 ditto "$stage/runtime/agentdock-core" "$dir/Resources/core"

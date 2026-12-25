@@ -20,7 +20,7 @@ struct Session: Codable, Identifiable, Equatable {
         return Int(target.split(separator: ":")[1])
     }
     var bridgeWindow: Int? { integratedWindow ?? claudeWindow }
-    var assistant: Bool { ["claude", "opencode", "codex"].contains(app) }
+    var assistant: Bool { ["dsh", "claude", "opencode", "codex"].contains(app) }
     var sessionID: String { String(id.split(separator: ":").last ?? "") }
     var source: String {
         if let n = integratedWindow, let device = target.split(separator: ":").last {
@@ -30,6 +30,7 @@ struct Session: Codable, Identifiable, Equatable {
         switch app {
         case "code": return target.isEmpty ? "VS Code" : "VS Code · 窗口 \(target)"
         case "terminal": return target.isEmpty ? "终端" : "终端 · \(target.dropFirst(5))"
+        case "dsh": return "DeepSeek Harness"
         case "chat": return "ChatGPT"
         case "claude", "opencode":
             let name = app == "claude" ? "Claude Code" : "OpenCode"
@@ -62,7 +63,7 @@ struct Snapshot: Codable {
     var warnings: [String]?
     func current(_ row: Session) -> Session? {
         guard error.isEmpty else { return nil }
-        return rows.first { $0.id == row.id && $0.pid == row.pid && $0.target == row.target }
+        return rows.first { $0.id == row.id && $0.pid == row.pid && $0.target == row.target && (row.app != "dsh" || $0.turn == row.turn) }
     }
     static func runCore(_ args: [String]) -> Data? {
         let file = Bundle.main.path(forResource: "monitor", ofType: "py") ?? ""
@@ -93,6 +94,16 @@ struct Snapshot: Codable {
 
 enum Navigator {
     // Run on the scan queue. Only an acknowledgement from the owning host counts.
+    static func focusHarness(_ row: Session, run: ([String]) -> Data? = Snapshot.runCore) -> String {
+        let response = run(["--focus-dsh", row.id, row.turn, row.target])
+        switch response.flatMap({ String(data: $0, encoding: .utf8) })?.trimmingCharacters(in: .whitespacesAndNewlines) {
+        case "focused": return ""
+        case "stale": return "Harness 会话已变化，请重新选择"
+        case "timeout": return "未确认 Harness 目标会话，请检查桌面插件"
+        default: return "无法唤起 DeepSeek Harness"
+        }
+    }
+
     static func focusCode(_ row: Session, run: ([String]) -> Data? = Snapshot.runCore) -> String {
         guard let args = row.focusArguments else { return "VS Code 会话标识无效，请刷新" }
         let reply = run(args).flatMap { String(data: $0, encoding: .utf8) }

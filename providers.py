@@ -16,7 +16,7 @@ OP_DB = Path(os.environ.get("XDG_DATA_HOME", HOME / ".local/share")) / "opencode
 RECENT = 900
 ENDED = {"completed", "interrupted", "failed"}
 WAIT = {"approval", "input"}
-NAMES = {"opencode": "OpenCode", "claude": "Claude Code", "codex": "Codex"}
+NAMES = {"dsh": "DeepSeek Harness", "opencode": "OpenCode", "claude": "Claude Code", "codex": "Codex"}
 EVENTS = {"UserPromptSubmit": "running", "PermissionRequest": "approval",
           "PostToolUse": "running", "PostToolUseFailure": "running",
           "Stop": "completed", "StopFailure": "failed", "Interrupt": "interrupted",
@@ -158,4 +158,6 @@ def collect(root=STORE, now=None, path=OP_DB):
             rows.extend(fn(*args))
         except (sqlite3.Error, OSError, TypeError, ValueError):
             warnings.append(label + " 数据暂不可用")
+    import harness
+    rows.extend(harness.rows(root / "harness", stamp))
     return rows, warnings
