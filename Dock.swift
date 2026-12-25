@@ -111,6 +111,13 @@ struct TabHover {
     private var since: Date?
     private(set) var visible = false
 
+    // Even a detached tab is reachable from the edge at the same height.
+    static func markerFrame(tab: NSRect, screen: NSRect) -> NSRect {
+        let size = NSSize(width: 3, height: 48)
+        let x = tab.midX < screen.midX ? screen.minX : screen.maxX - size.width
+        return NSRect(x: x, y: tab.midY - size.height / 2, width: size.width, height: size.height)
+    }
+
     mutating func update(point: NSPoint, tab: NSRect, screen: NSRect, now: Date) -> Bool {
         let edge = tab.midX < screen.midX ? screen.minX : screen.maxX - 7
         let strip = NSRect(x: edge, y: tab.minY - 12, width: 7, height: tab.height + 24)

@@ -66,10 +66,15 @@ def live_companion():
     return count
 
 
+def compatible_companion(version):
+    # Beta 9 changes only the panel. Its three Companion scripts match Beta 8.
+    return version == VERSION or (VERSION, version) == ("2.0.0-beta.9", "2.0.0-beta.8")
+
+
 def extension_change(enable):
     before = extensions()
     obsolete = [name for name in OLD if name in before]
-    if enable and before.get(COMPANION) != VERSION:
+    if enable and not compatible_companion(before.get(COMPANION)):
         if not VSIX.is_file():
             raise ValueError("缺少随包提供的 Companion")
         invoke("--install-extension", str(VSIX), "--force")
@@ -115,7 +120,7 @@ def status(key):
             current = installed.get(COMPANION)
             if not code_cli():
                 return item("blocked", "未找到 VS Code 客户端", bool(current or old))
-            if old or current and current != VERSION:
+            if old or current and not compatible_companion(current):
                 return item("repair", "需要迁移或更新扩展", True)
             if current:
                 count = live_companion()

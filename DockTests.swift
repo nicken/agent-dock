@@ -26,6 +26,12 @@ import AppKit
         var hover = TabHover()
         let start = Date()
         let rightEdge = NSPoint(x: screen.maxX - 1, y: dropped.midY)
+        let rightMark = TabHover.markerFrame(tab: dropped, screen: screen)
+        let leftMark = TabHover.markerFrame(tab: clamped, screen: secondary)
+        precondition(rightMark.maxX == screen.maxX && rightMark.midY == dropped.midY)
+        precondition(leftMark.minX == secondary.minX && leftMark.midY == clamped.midY)
+        precondition(secondary.contains(leftMark) && screen.contains(rightMark))
+        precondition(rightMark.contains(rightEdge) && rightMark.width < 7 && rightMark.height < dropped.height)
         func sample(_ pt: NSPoint, _ offset: Double) -> Bool {
             hover.update(point: pt, tab: dropped, screen: screen, now: start + offset)
         }

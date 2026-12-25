@@ -1,6 +1,5 @@
 """Windows and Linux panel. The display and collection live on separate threads."""
 import json
-import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -35,6 +34,11 @@ class Alerts:
 
 
 class TabHover:
+    @staticmethod
+    def marker_frame(x, y, width):
+        # Keep the target centred on the tab's height, even after dragging it inland.
+        return (0 if x < width / 2 else width - 3, y + (78 - 48) // 2, 3, 48)
+
     def __init__(self):
         self.visible = False
         self.since = None
@@ -59,7 +63,6 @@ class TabHover:
 class Panel:
     def __init__(self, tk, root):
         self.root = root
-        self.visible = True
         self.hover = TabHover()
         root.title("Agent Dock")
         root.overrideredirect(True)
@@ -90,39 +93,33 @@ class Panel:
 
     def track_mouse(self):
         if not self.expanded and not self.start:
-            self.hover.update(time.monotonic(), self.root.winfo_pointerxy(), self.x, self.y, self.sw)
-            self.set_visible(self.hover.visible)
+            was_visible = self.hover.visible
+            if self.hover.update(time.monotonic(), self.root.winfo_pointerxy(), self.x, self.y, self.sw) != was_visible:
+                self.draw()
         self.root.after(75, self.track_mouse)
-
-    def set_visible(self, show):
-        if show == self.visible:
-            return
-        self.visible = show
-        if sys.platform == "win32":
-            # Avoid deiconify taking keyboard focus from the application below.
-            self.root.attributes("-alpha", 1.0 if show else 0.0)
-        elif show:
-            self.root.deiconify()
-        else:
-            self.root.withdraw()
 
     def draw(self):
         c = self.canvas
         c.delete("all")
+        self.x, self.y = max(0, min(self.sw-38, self.x)), max(0, min(self.sh-78, self.y))
+        if self.expanded:
+            self.hover = TabHover()
+        elif not self.hover.visible:
+            # Resize the same window so the rest of the desktop stays clickable.
+            self.left, self.top, w, h = self.hover.marker_frame(self.x, self.y, self.sw)
+            self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
+            c.create_line(1, 1, 1, h-2, width=w, fill=TEAL, capstyle="round")
+            return
         active = sum(r["phase"] not in ENDED for r in self.rows)
         waiting = len(self.alerts.waiting)
         accent = GOLD if waiting or self.warnings else TEAL
         self.page = min(self.page, max(0, (len(self.rows)-1)//self.per))
         items = self.rows[self.page*self.per:(self.page+1)*self.per]
         w, h = (352, 88 + 60 * max(1, len(items))) if self.expanded else (38, 78)
-        self.x, self.y = max(0, min(self.sw-38, self.x)), max(0, min(self.sh-78, self.y))
         x = self.x if self.x < self.sw/2 else self.x + 38-w
         self.left, self.top = max(0, min(self.sw-w, x)), max(0, min(self.sh-h, self.y))
         self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
         c.create_rectangle(0,0,w-1,h-1,outline=LINE)
-        if self.expanded:
-            self.hover = TabHover()
-        self.set_visible(self.expanded or self.hover.visible)
         def label(x,y,text,color=INK,size=10,anchor="w",bold=False,limit=None):
             item = c.create_text(x,y,text=text,fill=color,anchor=anchor,
                                  font=("Segoe UI",size,"bold" if bold else "normal"))
@@ -172,6 +169,10 @@ class Panel:
             label(329,h-21,"›",TEAL,15,"center")
 
     def press(self,e):
+        if not self.expanded and not self.hover.visible:
+            self.hover.visible = True
+            self.hover.since = None
+            self.draw()
         self.start = e.x_root, e.y_root, self.left, self.top
         self.moved = False
 
@@ -294,14 +295,17 @@ def run(test=False):
     panel = Panel(tk, root)
     with ThreadPoolExecutor(max_workers=1) as pool:
         if test:
-            assert not panel.visible
-            panel.set_visible(True)
+            root.update_idletasks()
+            assert (root.winfo_width(), root.winfo_height()) == (3, 48)
+            panel.hover.visible = True
+            panel.draw()
             root.update()
-            assert panel.visible
+            assert (root.winfo_width(), root.winfo_height()) == (38, 78)
             panel.expanded = True
             panel.rows = [dict(app="dsh", title="长标题" * 40, project="sample", phase="input")]
             panel.draw()
-            assert panel.visible
+            root.update_idletasks()
+            assert root.winfo_width() == 352
             labels = [panel.canvas.itemcget(k, "text") for k in panel.canvas.find_all()
                       if panel.canvas.type(k) == "text"]
             assert "sample  ·  DeepSeek Harness" in labels and any(x.endswith("…") for x in labels)

@@ -12,6 +12,15 @@ import native_windows as native
 
 
 class ManagerTests(unittest.TestCase):
+    def test_marker_update_leaves_compatible_companion_installed(self):
+        with patch.object(manager, "VERSION", "2.0.0-beta.9"), \
+             patch.object(manager, "extensions", return_value={manager.COMPANION: "2.0.0-beta.8"}), \
+             patch.object(manager, "invoke") as invoke:
+            manager.extension_change(True)
+            invoke.assert_not_called()
+            self.assertFalse(manager.compatible_companion("2.0.0-beta.7"))
+            self.assertFalse(manager.compatible_companion(None))
+
     def setUp(self):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)

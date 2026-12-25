@@ -36,6 +36,8 @@ final class FloatingPanel: NSPanel {
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let board = Board()
     var panel: FloatingPanel!
+    let marker = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+                         backing: .buffered, defer: false)
     var item: NSStatusItem!
     var timer: Timer?
     var hoverTimer: Timer?
@@ -80,6 +82,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = true
         panel.hasShadow = true
+        marker.level = panel.level
+        marker.collectionBehavior = panel.collectionBehavior
+        marker.hidesOnDeactivate = false
+        marker.isOpaque = false
+        marker.backgroundColor = .clear
+        marker.hasShadow = false
+        marker.ignoresMouseEvents = true
+        let mark = NSHostingView(rootView: Capsule().fill(DockTheme.accent)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.62), lineWidth: 0.5)))
+        mark.sizingOptions = []
+        marker.contentView = mark
         panel.delegate = self
         panel.isMovableByWindowBackground = false
         panel.isTab = { [weak self] in self?.board.folded == true }
@@ -139,6 +152,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let rect = position.frame(size: board.size, on: screen, folded: board.folded)
         dockScreen = screen
         targetFrame = rect
+        if board.folded {
+            let frame = TabHover.markerFrame(tab: rect, screen: screen)
+            if marker.frame != frame { marker.setFrame(frame, display: true) }
+        }
         if panel.frame != rect {
             adjusting = true
             panel.setFrame(rect, display: true)
@@ -156,8 +173,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             hover = TabHover()
             show = !board.folded
         }
-        guard panel.isVisible != show else { return }
-        if show { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+        let showMarker = board.folded && !menuOnly && !show
+        if marker.isVisible != showMarker {
+            if showMarker { marker.orderFrontRegardless() } else { marker.orderOut(nil) }
+        }
+        if panel.isVisible != show {
+            if show { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+        }
     }
     @objc func toggle() {
         menuOnly = false

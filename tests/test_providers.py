@@ -14,6 +14,15 @@ from portable import Alerts, TabHover
 
 
 class HoverTests(unittest.TestCase):
+    def test_edge_marker(self):
+        for x, edge in [(0, 0), (240, 0), (880, 1197), (1162, 1197)]:
+            left, top, w, h = TabHover.marker_frame(x, 190, 1200)
+            self.assertEqual((left, top, w, h), (edge, 205, 3, 48))
+            hover = TabHover()
+            for t in (0, .2):
+                hover.update(t, (left+1, top+h//2), x, 190, 1200)
+            self.assertTrue(hover.visible)
+
     def test_hover_both_sides(self):
         for anchor, edge in ((240, 0), (880, 1199)):
             hover = TabHover()

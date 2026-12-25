@@ -1,10 +1,10 @@
 # Agent Dock
 
-**2.0.0-beta.8** · [MIT](LICENSE) · macOS / Windows / Ubuntu
+**2.0.0-beta.9** · [MIT](LICENSE) · macOS / Windows / Ubuntu
 
 ![Agent Dock 浅色浮窗示例，展示待审批、进行中和已完成的会话](docs/preview.png)
 
-在桌面边缘查看 Codex、Claude Code、OpenCode 和 DeepSeek Harness 的任务。边签默认隐藏。把鼠标移到原停靠位置（首次为屏幕右上侧），稍停后单击边签展开，按住可拖动。需要审批、回复或任务刚完成时，面板自动弹出。单击会话尝试返回原窗口，右键可复制助手会话 ID。Agent Dock 不代替你审批。
+在桌面边缘查看 Codex、Claude Code、OpenCode 和 DeepSeek Harness 的任务。收起时只留一条青绿细线。鼠标移到细线处（首次为屏幕右上侧），稍停后单击小边签展开，按住可拖动。需要审批、回复或任务刚完成时，面板自动弹出。单击会话尝试返回原窗口，右键可复制助手会话 ID。Agent Dock 不代替你审批。
 
 ## 安装
 
