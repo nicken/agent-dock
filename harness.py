@@ -88,6 +88,15 @@ def current(directory, now=None):
     return None
 
 
+def display_name(value, limit, fallback):
+    if not isinstance(value, str):
+        return fallback
+    value = " ".join(value.split())
+    if SESSION.fullmatch(value):
+        return fallback
+    return "".join(c for c in value[:limit] if c.isprintable()).strip() or fallback
+
+
 def rows(directory, now):
     import providers
     live = current(directory, now)
@@ -108,7 +117,10 @@ def rows(directory, now):
             continue
         if notice and not SESSION.fullmatch(notice):
             continue
-        result[sid] = providers.row("dsh", sid, turn, phase, stamp//1000, "Harness", live["host"], notice)
+        project = display_name(item.get("project"), 80, "未分组")
+        entry = providers.row("dsh", sid, turn, phase, stamp//1000, project, live["host"], notice)
+        entry["title"] = display_name(item.get("title"), 160, "未命名会话")
+        result[sid] = entry
     return list(result.values())
 
 

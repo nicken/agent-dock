@@ -83,6 +83,19 @@ class IntegrationTests(unittest.TestCase):
         self.write("live", self.live)
         self.assertEqual(rows(self.directory, self.now), [])
 
+    def test_names_are_display_only(self):
+        from harness import rows
+        before, = rows(self.directory, self.now)
+        self.assertEqual((before["title"], before["project"]), ("未命名会话", "未分组"))
+        self.item.update(title="  测试\n标题  ", project="编辑器")
+        self.write("live", self.live)
+        after, = rows(self.directory, self.now)
+        self.assertEqual((after["title"], after["project"]), ("测试 标题", "编辑器"))
+        self.assertEqual(before, dict(after, title="未命名会话", project="未分组"))
+        self.item.update(title=self.item["id"], project=33)
+        self.write("live", self.live)
+        self.assertEqual(rows(self.directory, self.now), [before])
+
     def test_focus(self):
         import harness
         from unittest.mock import patch

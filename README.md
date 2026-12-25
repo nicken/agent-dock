@@ -1,10 +1,10 @@
 # Agent Dock
 
-**2.0.0-beta.7** · [MIT](LICENSE) · macOS / Windows / Ubuntu
+**2.0.0-beta.8** · [MIT](LICENSE) · macOS / Windows / Ubuntu
 
 ![Agent Dock 浅色浮窗示例，展示待审批、进行中和已完成的会话](docs/preview.png)
 
-在桌面边缘查看 Codex、Claude Code、OpenCode 和 DeepSeek Harness 的任务。拖动边签移位，单击展开。需要审批、回复或任务刚完成时，面板自动弹出。单击会话尝试返回原窗口，右键可复制助手会话 ID。Agent Dock 不代替你审批。
+在桌面边缘查看 Codex、Claude Code、OpenCode 和 DeepSeek Harness 的任务。边签默认隐藏。把鼠标移到原停靠位置（首次为屏幕右上侧），稍停后单击边签展开，按住可拖动。需要审批、回复或任务刚完成时，面板自动弹出。单击会话尝试返回原窗口，右键可复制助手会话 ID。Agent Dock 不代替你审批。
 
 ## 安装
 
@@ -31,7 +31,7 @@ Mac 用户升级时请退出旧浮窗后运行安装器，进入接入管理并�
 | ChatGPT 桌面普通聊天 | 按本地元数据尽力识别 | 暂不支持 |
 | 返回窗口 | VS Code、Ghostty、Terminal、iTerm2 | Win32 或 X11 窗口级定位，不切换内部分屏或标签 |
 
-**[接入 DeepSeek Harness](docs/architecture.md#deepseek-harness)**　先启动桌面客户端一次。选择「接入管理 → DeepSeek Harness → 启用」，在任务空闲时重开 Harness。重新检测显示「已连接桌面客户端」后，新任务会自动出现在浮窗。
+**[接入 DeepSeek Harness](docs/architecture.md#deepseek-harness)**　先启动桌面客户端一次。选择「接入管理 → DeepSeek Harness → 启用」，在任务空闲时重开 Harness。从 Beta 7 升级时先选择「修复已启用项」并重开 Harness。显示「已连接桌面客户端」后，浮窗按标题和所属项目显示任务。尚未生成标题时显示「未命名会话」。
 
 Ubuntu 窗口定位需要 X11、wmctrl 和 xprop。原生 Wayland、远程窗口及多个候选窗口可能无法定位。状态记录保留时间可能长于对应的进程，无法核对时会提示。完成提醒约保留 15 分钟。
 

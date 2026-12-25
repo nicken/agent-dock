@@ -68,6 +68,7 @@ final class FloatingPanel: NSPanel {}
         precondition(Navigator.focusCode(tty, run: { _ in Data("terminal-unconfirmed".utf8) }).contains("终端"))
         precondition(Navigator.jump(claude(id,""), failed: { _ in }).contains("无法唯一定位"))
         let question = row("dsh:demo", "input", app: "dsh")
+        precondition(Entry(board: board, row: question).subtitle == "test  ·  DeepSeek Harness")
         let result = row("dsh:demo", "completed", app: "dsh")
         tick(50, [question])
         precondition(shown == 6 && !board.folded && board.waiting == 1)

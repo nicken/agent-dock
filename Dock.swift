@@ -105,3 +105,28 @@ struct PanelPosition {
                       width: size.width, height: size.height)
     }
 }
+
+// Keep the hidden panel out of the window stack. Its last frame remains the hover target.
+struct TabHover {
+    private var since: Date?
+    private(set) var visible = false
+
+    mutating func update(point: NSPoint, tab: NSRect, screen: NSRect, now: Date) -> Bool {
+        let edge = tab.midX < screen.midX ? screen.minX : screen.maxX - 7
+        let strip = NSRect(x: edge, y: tab.minY - 12, width: 7, height: tab.height + 24)
+        // After revealing a detached tab, let the user cross the gap to reach it.
+        let inside = visible ? tab.union(strip).insetBy(dx: -4, dy: -4).contains(point)
+            : tab.contains(point) || strip.contains(point)
+        if inside == visible {
+            since = nil
+        } else if let start = since {
+            if now.timeIntervalSince(start) >= (visible ? 0.35 : 0.12) {
+                visible = inside
+                since = nil
+            }
+        } else {
+            since = now
+        }
+        return visible
+    }
+}

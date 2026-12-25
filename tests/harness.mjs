@@ -39,16 +39,19 @@ try {
   const id = 'session-'+randomUUID(), other = randomUUID()
   const status = new Map()
   let archivedSessionIds = []
-  const byId = {[id]:{retainedBy:{}}}
+  const byId = {[id]:{retainedBy:{},title:'测试标题',cwd:'/hidden/agent',prompt:'not-for-dock'},
+                [other]:{title:'idle-history'}}
+  const workspace = {sessionIds:[id,other], title:'桌面助手', path:'C:\\hidden\\demo'}
+  let sent
   vm.runInNewContext(fs.readFileSync('dsh-plugin/client.js','utf8'), {
     window:{__ModuleLoader__:{load(o){client=o.factory()}}}, document:{hasFocus:()=>true},
     setInterval(fn){ tick=fn }, clearInterval(){}, crypto:webcrypto, AbortSignal, setTimeout,
-    fetch(url,options) { assert.equal(url,route.path); return post(options.body) }
+    fetch(url,options) { assert.equal(url,route.path); sent=options.body; return post(sent) }
   })
   client.apply({effect,
     sessions:{list:{getSnapshot:()=>({byId})},binding:()=>({session:{getSnapshot:()=>({openState:'open'})}})},
     uiWorkspace:{openSession(sid){selected=sid; byId[sid].retainedBy.mainView=1}},
-    workspaces:{list:{getSnapshot:()=>({items:[{sessionIds:[id,other]}],archivedSessionIds}),subscribe(){return ()=>{}}}},
+    workspaces:{list:{getSnapshot:()=>({items:[workspace],archivedSessionIds}),subscribe(){return ()=>{}}}},
     uiSession:{sessionStatus:{getSnapshot:()=>status,subscribe(fn){publish=fn;return ()=>{}}}}
   })
   await turn()
@@ -64,9 +67,18 @@ try {
   }
   await pending('approval','secret-key')
   assert.equal(row().phase,'approval')
+  assert.equal(row().title, '测试标题')
+  assert.equal(row().project, '桌面助手')
+  assert.doesNotMatch(sent,/not-for-dock|hidden|idle-history/)
+  workspace.title = ''
+  byId[id].title = '更新\n标题'
+  const stamp = row().stamp
   const {notice} = row()
   await tick()
   assert.equal(row().notice, notice)
+  assert.equal(row().title,'更新 标题')
+  assert.equal(row().stamp,stamp)
+  assert.equal(row().project,'demo')
   await pending('approval','second')
   assert.notEqual(row().notice,notice)
   await pending('user-question','another')
@@ -87,6 +99,11 @@ try {
   await publish()
   assert.equal(row().phase,'running')
   end('completed')
+  assert.equal(row().title,'更新 标题')
+  status.clear()
+  byId[id].title = '完成后的标题'
+  await tick()
+  assert.equal(row().title,'完成后的标题')
   assert.equal(row().phase,'completed')
   await tick()
   assert.equal(row().phase,'completed')

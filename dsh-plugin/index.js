@@ -13,6 +13,12 @@ export function apply(ctx) {
   const root = path.join(os.homedir(), '.agent-dock', 'harness')
   const host = randomUUID()
   const sessions = new Map()
+  const labels = new Map()
+  function clean(value, limit) {
+    if (typeof value !== 'string') return ''
+    const text = value.replace(/[\s\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]+/gu, ' ').trim()
+    return valid(text) ? '' : Array.from(text).slice(0, limit).join('')
+  }
   let visible = new Set(), lastClient = 0, lastWrite = 0, previous, enabled = true
   const file = name => path.join(root, name + '.json')
   function safe() {
@@ -35,7 +41,10 @@ export function apply(ctx) {
     const rows = []
     for (const [id, row] of sessions) {
       if (ended.has(row.phase) && now - row.stamp > 900000) sessions.delete(id)
-      else if (visible.has(id)) rows.push(row)
+      else if (visible.has(id)) rows.push({...row, ...labels.get(id)})
+    }
+    for (const id of labels.keys()) {
+      if (!sessions.has(id) || !visible.has(id)) labels.delete(id)
     }
     const key = JSON.stringify(rows)
     if (previous === key && now - lastWrite < 2500) return
@@ -75,7 +84,17 @@ export function apply(ctx) {
     for (const [id, row] of sessions) {
       if (!live.has(id) && !ended.has(row.phase) && lastClient - row.stamp > 3500) sessions.delete(id)
     }
+    for (const label of Array.isArray(data.labels) ? data.labels : []) {
+      if (!label || !visible.has(label.id) || !sessions.has(label.id)) continue
+      const title = clean(label.title, 160)
+      const project = clean(label.project, 80)
+      labels.set(label.id, {title, project: /[\\/]/.test(project) ? '' : project})
+    }
     publish()
+    const labelsFor = [...sessions.keys()].filter(id => visible.has(id))
+    return {labelsFor, ...pendingCommand(data)}
+  }
+  function pendingCommand(data) {
     try {
       const stat = fs.lstatSync(file('request'))
       if (!stat.isFile() || stat.size > 1024) return {}

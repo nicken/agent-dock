@@ -38,6 +38,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var panel: FloatingPanel!
     var item: NSStatusItem!
     var timer: Timer?
+    var hoverTimer: Timer?
+    var hover = TabHover()
+    var menuOnly = false
+    var dockScreen = NSRect.zero
     var anchor = NSPoint.zero
     var adjusting = false
     var targetFrame = NSRect.zero
@@ -99,10 +103,16 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let w = self?.panel, w.isVisible else { return false }
             return w.frame.contains(NSEvent.mouseLocation)
         }
+        board.hideUntilReminder = { [weak self] in
+            self?.menuOnly = true
+            self?.board.expand(false)
+        }
         board.reveal = { [weak self] in self?.panel.orderFrontRegardless() }
         board.changed = { [weak self] in self?.layout() }
         layout()
-        panel.orderFrontRegardless()
+        hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.075, repeats: true) { [weak self] _ in
+            self?.updateVisibility()
+        }
         board.refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.board.refresh() }
     }
@@ -127,6 +137,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
               let screen = (NSScreen.screens.first { $0.visibleFrame.contains(NSPoint(x: anchor.x-1, y: anchor.y-1)) } ?? NSScreen.main)?.visibleFrame else { return }
         let position = PanelPosition(left: board.left, gap: board.gap, top: anchor.y)
         let rect = position.frame(size: board.size, on: screen, folded: board.folded)
+        dockScreen = screen
         targetFrame = rect
         if panel.frame != rect {
             adjusting = true
@@ -134,12 +145,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             adjusting = false
         }
         item.button?.title = board.waiting > 0 ? " \(board.waiting)!" : " \(board.active)"
+        updateVisibility()
+    }
+    func updateVisibility() {
+        guard !panel.trackingTab else { return }
+        let show: Bool
+        if board.folded && !menuOnly {
+            show = hover.update(point: NSEvent.mouseLocation, tab: targetFrame, screen: dockScreen, now: Date())
+        } else {
+            hover = TabHover()
+            show = !board.folded
+        }
+        guard panel.isVisible != show else { return }
+        if show { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
     }
     @objc func toggle() {
+        menuOnly = false
         if panel.isVisible && !board.folded { board.expand(false) }
         else { board.expand(true); panel.orderFrontRegardless() }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        menuOnly = false
         board.expand(true)
         panel?.orderFrontRegardless()
         return true

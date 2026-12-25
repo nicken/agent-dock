@@ -9,6 +9,22 @@ window.__ModuleLoader__.load({
       const workspaces = ctx.workspaces.list
       const pending = new Map()
       let active = true, busy = false, dirty = false, receipt, opening
+      let requested = []
+      function labels(wanted) {
+        const byId = ctx.sessions.list.getSnapshot().byId
+        const result = []
+        const leaf = value => typeof value === 'string' ? value.split(/[\\/]/).filter(Boolean).pop() : ''
+        for (const workspace of workspaces.getSnapshot().items) {
+          for (const id of workspace.sessionIds) {
+            if (!wanted.delete(id)) continue
+            const session = byId[id]
+            const project = leaf(workspace.title?.trim()) || leaf(workspace.path) || leaf(session?.cwd)
+            // Never use displayTitle (it may fall back to an ID), messages or full paths.
+            result.push({id, title:session?.title?.slice(0, 200), project:project?.slice(0, 96)})
+          }
+        }
+        return result
+      }
       const ids = () => {
         const snapshot = workspaces.getSnapshot()
         const set = new Set(snapshot.items.flatMap(item => item.sessionIds))
@@ -31,7 +47,10 @@ window.__ModuleLoader__.load({
           if (phase) rows.push({id, phase, notice:pending.get(id)?.notice})
         }
         for (const id of pending.keys()) if (!current.has(id)) pending.delete(id)
-        return {ids:[...current], rows, receipt}
+        // The host can request a late title for a short or already completed turn.
+        const wanted = new Set(requested.filter(id => current.has(id)))
+        for (const item of rows) wanted.add(item.id)
+        return {ids:[...current], rows, receipt, labels:labels(wanted)}
       }
       async function select({id, nonce, until}) {
         if (!ids().has(id) || Date.now() >= until || opening === nonce) return
@@ -60,6 +79,7 @@ window.__ModuleLoader__.load({
           })
           if (!response.ok || !active) return
           const command = await response.json()
+          requested = Array.isArray(command?.labelsFor) ? command.labelsFor : []
           if (command?.nonce && active) void select(command).catch(() => {})
         } catch { /* A host reload must not affect the session. */ }
         finally {

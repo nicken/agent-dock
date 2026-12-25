@@ -1,13 +1,14 @@
 """Windows and Linux panel. The display and collection live on separate threads."""
 import json
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
 from providers import collect, STORE, ENDED, WAIT, NAMES
+from palette import BG, CARD, MUTED, TEAL, GOLD, INK, LINE, BLUE, RED
 
 PHASE = {"running": "执行中", "approval": "待审批", "input": "待回复", "failed": "失败",
          "completed": "已完成", "interrupted": "已中断", "uncertain": "待确认"}
-from palette import BG, CARD, MUTED, TEAL, GOLD, INK, LINE, BLUE, RED
 
 
 class Alerts:
@@ -33,9 +34,33 @@ class Alerts:
         return fresh
 
 
+class TabHover:
+    def __init__(self):
+        self.visible = False
+        self.since = None
+
+    def update(self, now, point, x, y, width):
+        px, py = point
+        edge = 0 if x < width / 2 else width - 7
+        near = y-12 <= py < y+90
+        inside = (x <= px < x+38 and y <= py < y+78) or (edge <= px < edge+7 and near)
+        if self.visible:
+            inside = near and min(x, edge)-4 <= px < max(x+38, edge+7)+4
+        if inside == self.visible:
+            self.since = None
+        elif self.since is None:
+            self.since = now
+        elif now - self.since >= (0.35 if self.visible else 0.12):
+            self.visible = inside
+            self.since = None
+        return self.visible
+
+
 class Panel:
     def __init__(self, tk, root):
         self.root = root
+        self.visible = True
+        self.hover = TabHover()
         root.title("Agent Dock")
         root.overrideredirect(True)
         root.attributes("-topmost", True)
@@ -61,6 +86,25 @@ class Panel:
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", self.copy_id)
         self.draw()
+        self.root.after(75, self.track_mouse)
+
+    def track_mouse(self):
+        if not self.expanded and not self.start:
+            self.hover.update(time.monotonic(), self.root.winfo_pointerxy(), self.x, self.y, self.sw)
+            self.set_visible(self.hover.visible)
+        self.root.after(75, self.track_mouse)
+
+    def set_visible(self, show):
+        if show == self.visible:
+            return
+        self.visible = show
+        if sys.platform == "win32":
+            # Avoid deiconify taking keyboard focus from the application below.
+            self.root.attributes("-alpha", 1.0 if show else 0.0)
+        elif show:
+            self.root.deiconify()
+        else:
+            self.root.withdraw()
 
     def draw(self):
         c = self.canvas
@@ -76,9 +120,22 @@ class Panel:
         self.left, self.top = max(0, min(self.sw-w, x)), max(0, min(self.sh-h, self.y))
         self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
         c.create_rectangle(0,0,w-1,h-1,outline=LINE)
-        def label(x,y,text,color=INK,size=10,anchor="w",bold=False):
-            c.create_text(x,y,text=text,fill=color,anchor=anchor,
-                          font=("Segoe UI",size,"bold" if bold else "normal"))
+        if self.expanded:
+            self.hover = TabHover()
+        self.set_visible(self.expanded or self.hover.visible)
+        def label(x,y,text,color=INK,size=10,anchor="w",bold=False,limit=None):
+            item = c.create_text(x,y,text=text,fill=color,anchor=anchor,
+                                 font=("Segoe UI",size,"bold" if bold else "normal"))
+            if limit and c.bbox(item)[2] > limit:
+                lo, hi = 0, len(text)
+                while lo < hi:
+                    mid = (lo + hi + 1) // 2
+                    c.itemconfigure(item, text=text[:mid] + "…")
+                    if c.bbox(item)[2] > limit:
+                        hi = mid - 1
+                    else:
+                        lo = mid
+                c.itemconfigure(item, text=text[:lo] + "…")
         if not self.expanded:
             for n in range(3):
                 y = 13+n*4
@@ -101,8 +158,12 @@ class Panel:
             c.create_rectangle(7,y,345,y+55,fill=fill,outline="")
             color = GOLD if phase in WAIT else {"completed": TEAL, "running": BLUE,
                                                 "failed": RED, "interrupted": RED}.get(phase, MUTED)
-            label(16,y+16,NAMES[r["app"]],INK,10,bold=True)
-            label(16,y+38,r["project"][:14]+"  ·  "+r["id"][-8:],MUTED,8)
+            if r["app"] == "dsh":
+                label(16,y+16,r["title"],INK,10,bold=True,limit=252)
+                label(16,y+38,r["project"]+"  ·  "+NAMES["dsh"],MUTED,8,limit=334)
+            else:
+                label(16,y+16,NAMES[r["app"]],INK,10,bold=True)
+                label(16,y+38,r["project"][:14]+"  ·  "+r["id"][-8:],MUTED,8)
             label(333,y+18,PHASE[phase],color,10,"e")
         label(14,h-20,self.status or " ".join(self.warnings) or "单击定位窗口 · 右键复制 ID",MUTED,9)
         if len(self.rows)>self.per:
@@ -233,8 +294,17 @@ def run(test=False):
     panel = Panel(tk, root)
     with ThreadPoolExecutor(max_workers=1) as pool:
         if test:
+            assert not panel.visible
+            panel.set_visible(True)
+            root.update()
+            assert panel.visible
             panel.expanded = True
+            panel.rows = [dict(app="dsh", title="长标题" * 40, project="sample", phase="input")]
             panel.draw()
+            assert panel.visible
+            labels = [panel.canvas.itemcget(k, "text") for k in panel.canvas.find_all()
+                      if panel.canvas.type(k) == "text"]
+            assert "sample  ·  DeepSeek Harness" in labels and any(x.endswith("…") for x in labels)
             from portable_settings import show
             show(panel)
             root.update()

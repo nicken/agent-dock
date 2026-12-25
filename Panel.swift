@@ -58,6 +58,7 @@ final class Board: ObservableObject {
     var changed: () -> Void = {}
     var reveal: () -> Void = {}
     var openSettings: () -> Void = {}
+    var hideUntilReminder: () -> Void = {}
     var pointerInside: () -> Bool = { false }
     var folded: Bool { dock.folded }
     var active: Int { rows.filter { !$0.ended }.count }
@@ -223,7 +224,10 @@ struct Entry: View {
         return justFinished ? DockTheme.accent.opacity(0.065) : .clear
     }
     var unresolved: Bool { row.assistant && row.target.isEmpty }
-    var subtitle: String { row.assistant ? row.source : "\(row.source)  /  \(row.project)" }
+    var subtitle: String {
+        if row.app == "dsh" { return "\(row.project)  ·  \(row.source)" }
+        return row.assistant ? row.source : "\(row.source)  /  \(row.project)"
+    }
     var contents: some View {
                 HStack(spacing: 10) {
                     Image(systemName: row.symbol).font(.system(size: 14, weight: .medium))
@@ -306,7 +310,7 @@ struct PanelView: View {
             Button("清除已结束提醒") { board.clear() }.disabled(board.rows.count == board.active)
             Button("立即刷新") { board.refresh() }
             Divider()
-            Button("仅保留菜单栏，有提醒时弹出") { board.expand(false); NSApp.windows.first(where: { $0 is FloatingPanel })?.orderOut(nil) }
+            Button("仅保留菜单栏，有提醒时弹出") { board.hideUntilReminder() }
             Button("退出 Agent Dock") { NSApp.terminate(nil) }
         } label: { Image(systemName: "ellipsis").frame(width: 22, height: 22) }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("选项")

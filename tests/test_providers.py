@@ -10,7 +10,25 @@ import unittest
 
 import providers
 import integrations
-from portable import Alerts
+from portable import Alerts, TabHover
+
+
+class HoverTests(unittest.TestCase):
+    def test_hover_both_sides(self):
+        for anchor, edge in ((240, 0), (880, 1199)):
+            hover = TabHover()
+            def sample(t, x, y=200):
+                return hover.update(t, (x, y), anchor, 190, 1200)
+            self.assertFalse(sample(0, edge))
+            self.assertFalse(sample(.1, edge, 500))
+            self.assertFalse(sample(.25, edge))
+            self.assertTrue(sample(.4, edge))
+            self.assertTrue(sample(.8, (anchor + edge)//2))
+            self.assertTrue(sample(.9, anchor))
+            self.assertTrue(sample(1, 500))
+            self.assertFalse(sample(1.4, 500))
+            self.assertFalse(sample(2, anchor))
+            self.assertTrue(sample(2.2, anchor))
 
 
 class Providers(unittest.TestCase):

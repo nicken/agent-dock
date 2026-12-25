@@ -20,7 +20,7 @@
 | Mac Companion | 安装随应用提供的一个本地 VSIX，ID 为 `agentdock.companion` | 卸载本工具的辅助扩展，保留官方扩展 |
 | Windows / Ubuntu Codex | 在 `.codex/hooks.json` 添加本工具的 Hook | 删除匹配本安装路径的条目 |
 
-Harness 启用、修复或停用后，在任务结束时正常重开桌面客户端。等到接入管理显示「已连接桌面客户端」。如需回退到 Beta 6，先在 Beta 7 里停用 Harness，旧版无法管理此插件。
+从 Beta 7 升级时，选择「修复已启用项」以更新 Harness 插件。旧插件无法提供标题和项目名。Harness 启用、修复或停用后，在任务结束时正常重开桌面客户端。等到接入管理显示「已连接桌面客户端」。如需回退到 Beta 6，先在 Beta 7 里停用 Harness，旧版无法管理此插件。
 
 VS Code 接入面向本机标准版默认配置。启动器使用官方 Codex 扩展自带的程序。Companion 只在可信的本地工作区运行。它不修改 Ghostty 和 shell 配置，不向终端输入命令。Mac 首次切换外部终端可能出现系统自动化授权提示。不要为解决连接问题而关闭工作区信任保护。
 

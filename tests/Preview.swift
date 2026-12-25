@@ -17,7 +17,7 @@ final class FloatingPanel: NSPanel {}
         }
         board.rows = [
             row("确认数据库迁移方案", "claude", "vscode:2", "approval", 0),
-            row("补齐搜索页的空状态", "code", "1", "running", 180),
+            row("补齐搜索页的空状态", "dsh", "demo", "running", 180),
             row("运行导出功能测试", "opencode", "/dev/ttys003", "completed", 90)
         ]
         board.expand(true)
