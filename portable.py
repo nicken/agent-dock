@@ -1,0 +1,240 @@
+"""Windows and Linux panel. The display and collection live on separate threads."""
+import json
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+from providers import collect, STORE, ENDED, WAIT, NAMES
+
+PHASE = {"running": "执行中", "approval": "待审批", "input": "待回复", "failed": "失败",
+         "completed": "已完成", "interrupted": "已中断", "uncertain": "待确认"}
+BG, CARD, MUTED = "#121820", "#1c2531", "#adbbcd"
+MINT, GOLD, WHITE = "#64e3c4", "#ffce76", "#f6f9ff"
+
+
+class Alerts:
+    def __init__(self):
+        self.last = None
+        self.waiting = set()
+        self.seen = {}
+        self.running = set()
+
+    def update(self, rows, now):
+        waiting = {(r["turn"], r["notice"]) for r in rows if r["phase"] in WAIT}
+        fresh = bool(waiting - self.waiting)
+        self.seen = {k:v for k,v in self.seen.items() if now-v < 1800}
+        for r in rows:
+            if r["phase"] != "completed":
+                continue
+            k = r["turn"]
+            if self.last is not None and k not in self.seen and (k in self.running or r["stamp"] >= self.last-2):
+                fresh = True
+            self.seen[k] = now
+        self.running = {r["turn"] for r in rows if r["phase"] not in ENDED}
+        self.waiting, self.last = waiting, now
+        return fresh
+
+
+class Panel:
+    def __init__(self, tk, root):
+        self.root = root
+        root.title("Agent Dock")
+        root.overrideredirect(True)
+        root.attributes("-topmost", True)
+        self.canvas = tk.Canvas(root, bg=BG, highlightthickness=0, cursor="hand2")
+        self.canvas.pack(fill="both", expand=True)
+        self.sw, self.sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        self.x, self.y = self.sw - 38, 128
+        try:
+            x, y = json.loads((STORE / "position.json").read_text())
+            self.x, self.y = int(x), int(y)
+        except (ValueError, TypeError, OSError, OverflowError):
+            pass
+        self.alerts = Alerts()
+        self.start = None
+        self.expanded = False
+        self.rows, self.warnings = [], []
+        self.page = 0
+        self.per = min(6, max(1, (self.sh-130)//60))
+        self.status = ""
+        self.deadline = 0
+        self.canvas.bind("<ButtonPress-1>", self.press)
+        self.canvas.bind("<B1-Motion>", self.move)
+        self.canvas.bind("<ButtonRelease-1>", self.release)
+        self.canvas.bind("<Button-3>", self.copy_id)
+        self.draw()
+
+    def draw(self):
+        c = self.canvas
+        c.delete("all")
+        active = sum(r["phase"] not in ENDED for r in self.rows)
+        waiting = len(self.alerts.waiting)
+        accent = GOLD if waiting or self.warnings else MINT
+        self.page = min(self.page, max(0, (len(self.rows)-1)//self.per))
+        items = self.rows[self.page*self.per:(self.page+1)*self.per]
+        w, h = (352, 88 + 60 * max(1, len(items))) if self.expanded else (38, 78)
+        self.x, self.y = max(0, min(self.sw-38, self.x)), max(0, min(self.sh-78, self.y))
+        x = self.x if self.x < self.sw/2 else self.x + 38-w
+        self.left, self.top = max(0, min(self.sw-w, x)), max(0, min(self.sh-h, self.y))
+        self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
+        c.create_rectangle(0,0,w-1,h-1,outline="#354151")
+        def label(x,y,text,color=WHITE,size=10,anchor="w",bold=False):
+            c.create_text(x,y,text=text,fill=color,anchor=anchor,
+                          font=("Segoe UI",size,"bold" if bold else "normal"))
+        if not self.expanded:
+            for n in range(3):
+                y = 13+n*4
+                c.create_line(10,y,19,y+4,28,y,fill=accent,width=2)
+            label(19,43,str(active),WHITE,13,"center",True)
+            label(19,64,"!" if waiting or self.warnings else ("‹" if self.x>self.sw/2 else "›"),accent,13,"center")
+            return
+        label(15,23,"Agent Dock",MINT,12,bold=True)
+        label(116,23,f"{active} 活跃   {waiting} 待处理",GOLD if waiting else MUTED,9)
+        label(246,23,"设置",MINT,9,"center")
+        label(288,23,"收起",MUTED,9,"center")
+        label(330,23,"×",MUTED,15,"center")
+        if not items:
+            label(16,68,"正在等待新任务",WHITE,11)
+            label(16,91,"点设置，按需启用助手。",MUTED,9)
+        for i, r in enumerate(items):
+            y = 46 + 60*i
+            c.create_rectangle(7,y,345,y+55,fill=CARD,outline="")
+            phase = r["phase"]
+            color = GOLD if phase in WAIT else MINT if phase=="completed" else "#8ebfff" if phase=="running" else MUTED
+            label(16,y+16,NAMES[r["app"]],WHITE,10,bold=True)
+            label(16,y+38,r["project"][:14]+"  ·  "+r["id"][-8:],MUTED,8)
+            label(333,y+18,PHASE[phase],color,10,"e")
+        label(14,h-20,self.status or " ".join(self.warnings) or "单击定位窗口 · 右键复制 ID",MUTED,9)
+        if len(self.rows)>self.per:
+            label(265,h-21,"‹",MINT,15,"center")
+            label(296,h-20,str(self.page+1),WHITE,10,"center")
+            label(329,h-21,"›",MINT,15,"center")
+
+    def press(self,e):
+        self.start = e.x_root, e.y_root, self.left, self.top
+        self.moved = False
+
+    def move(self,e):
+        if not self.start:
+            return
+        x,y,left,top = self.start
+        dx,dy = e.x_root-x,e.y_root-y
+        self.moved |= dx*dx + dy*dy >= 16
+        if self.moved:
+            w = self.root.winfo_width()
+            self.left = max(0,min(self.sw-w,left+dx))
+            self.top = max(0,min(self.sh-self.root.winfo_height(),top+dy))
+            self.root.geometry(f"+{self.left}+{self.top}")
+
+    def release(self,e):
+        if not self.start:
+            return
+        self.move(e)
+        self.start = None
+        self.deadline = time.time()+8
+        self.status = ""
+        if self.moved:
+            w = self.root.winfo_width()
+            self.x = self.left + (w-38 if self.left+w/2 > self.sw/2 else 0)
+            self.y = self.top
+            if self.x <= 12:
+                self.x = 0
+            if self.x >= self.sw-50:
+                self.x = self.sw-38
+            try:
+                STORE.mkdir(mode=0o700, exist_ok=True)
+                (STORE / "position.json").write_text(json.dumps([self.x,self.y]))
+            except OSError:
+                self.status = "位置无法保存"
+        elif not self.expanded:
+            self.expanded = True
+        elif e.y < 46:
+            if e.x >= 311:
+                self.root.destroy()
+                return
+            if 224 <= e.x < 268:
+                from portable_settings import show
+                show(self)
+                return
+            self.expanded = False
+        elif e.y >= self.root.winfo_height()-42:
+            if e.x >= 247:
+                self.page = max(0,self.page+(1 if e.x>296 else -1))
+        else:
+            n = self.page*self.per + (e.y-46)//60
+            if n < len(self.rows):
+                self.navigate(self.rows[n])
+        self.draw()
+
+    def copy_id(self, e):
+        if not self.expanded or not 46 <= e.y < self.root.winfo_height()-42:
+            return
+        n = self.page*self.per + (e.y-46)//60
+        if n < len(self.rows):
+            self.root.clipboard_clear()
+            self.root.clipboard_append(self.rows[n]["id"].split(":",1)[-1])
+            self.status = "已复制会话 ID"
+            self.draw()
+
+    def navigate(self, row):
+        from native_windows import focus
+        def jump():
+            current = collect()[0]
+            if not any(all(r[k] == row[k] for k in ("id","turn","target")) for r in current):
+                return "会话已变化，请重试"
+            return focus(row["target"])
+        self.status = "正在确认窗口…"
+        job = self.pool.submit(jump)
+        def finish():
+            if not job.done():
+                self.root.after(60, finish)
+                return
+            self.status = "窗口定位失败" if job.exception() else job.result()
+            self.deadline = time.time()+8
+            if not self.status:
+                self.expanded = False
+            self.draw()
+        finish()
+
+    def poll(self, pool):
+        self.pool = pool
+        future = pool.submit(collect)
+        def check():
+            if not future.done() or self.start:
+                self.root.after(80, check)
+                return
+            now = time.time()
+            if future.exception():
+                self.warnings = ["读取失败，正在重试"]
+            else:
+                rows,self.warnings = future.result()
+                self.rows = sorted(rows, key=lambda r: (r["phase"] not in WAIT, r["phase"]!="completed", -r["stamp"]))
+                if self.alerts.update(rows, int(now)):
+                    self.page, self.expanded, self.status = 0, True, ""
+                    self.deadline = now+8
+                    self.root.lift()
+                elif self.root.winfo_containing(*self.root.winfo_pointerxy()) or self.alerts.waiting:
+                    self.deadline = now+8
+                elif now >= self.deadline:
+                    self.expanded = False
+            self.draw()
+            self.root.after(1800,self.poll,pool)
+        check()
+
+
+def run(test=False):
+    import tkinter as tk
+    root = tk.Tk()
+    panel = Panel(tk, root)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        if test:
+            panel.expanded = True
+            panel.draw()
+            from portable_settings import show
+            show(panel)
+            root.update()
+            assert panel.settings.winfo_exists()
+            root.destroy()
+            print("UI OK")
+        else:
+            panel.poll(pool)
+            root.mainloop()

@@ -1,0 +1,66 @@
+name: Test and package Agent Dock
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            target: macOS
+          - os: windows-2022
+            target: windows
+            runtime: cpython-3.13.18-windows-x86_64-none
+          - os: ubuntu-24.04
+            target: ubuntu
+            runtime: cpython-3.13.18-linux-x86_64-gnu
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Unit tests
+        run: |
+          python -B -m unittest discover -s tests
+          node tests/plugin.mjs
+      - name: Build native panel
+        if: runner.os == 'macOS'
+        run: |
+          python -m pip install -r requirements-build.txt
+          bash verify.sh
+          bash build.sh
+          python -B tests/smoke_package.py
+      - name: Bundle portable runtime
+        if: runner.os != 'macOS'
+        run: |
+          python -m pip install uv
+          uv python install --install-dir build/runtimes --no-bin ${{ matrix.runtime }}
+          python -B package.py build/runtimes ${{ matrix.target }}
+      - if: runner.os == 'Windows'
+        run: |
+          python -B tests/smoke_package.py
+          python -B tests/native_focus.py
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb openbox wmctrl xterm x11-utils
+          xvfb-run -a python -B tests/smoke_package.py
+          xvfb-run -a sh -c 'openbox >/dev/null 2>&1 & sleep 1; python -B tests/native_focus.py'
+      - name: Audit archives for build paths
+        run: python -B tests/audit_package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AgentDock-${{ matrix.target }}
+          path: |
+            dist/*.zip
+            dist/*.vsix
+            dist/*.tar.gz
+            dist/SHA256SUMS
+          if-no-files-found: error

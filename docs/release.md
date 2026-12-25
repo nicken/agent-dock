@@ -1,0 +1,52 @@
+# 开发、测试与发布
+
+[返回首页](../README.md) · [版本记录](../CHANGELOG.md)
+
+## Git 与文档管理
+
+- main 保持可构建，功能用 feat/主题，修复用 fix/主题。提交按 feat、fix、test、docs、build 分组。合并前审阅测试结果与配置影响。
+- 接入、界面或打包变更与对应文档同一次合并。README 只保留用户入口和能力表。安装步骤归 setup，状态与隐私归 architecture，验收归 roadmap。版本变化写入 CHANGELOG。
+- 版本取自 VERSION。预发布示例为 2.0.0-beta.1。更新 Info.plist 的三段数值版号并递增构建号。通过验收后建立同名带 v 前缀的附注标签，不复用标签。v1.4.0 对应原始 Mac 源码。
+- 不提交 dist、构建缓存、个人配置、真实会话、证书或令牌。没有默认远端。只有经授权连接仓库后才推送与发布。项目代码采用 MIT。随包的第三方运行时按其自身许可分发。
+
+## 测试
+
+根目录执行 `bash verify.sh`。依赖 Python 3.13 和 Node.js 22 或更新版本。macOS 还需要 Xcode Command Line Tools，额外执行原有的 Python 测试与浮窗与设置页的 Swift 测试。可运行 `python3 -IB monitor.py --check` 作只读诊断。涉及会话的测试只使用合成数据和临时配置。
+
+## macOS
+
+在 Apple Silicon Mac 运行以下命令。Mac 构建通过 npm exec 调用 @vscode/vsce 3.9.2 打包 companion，也可设置 VSCE_BIN 指向本机的 vsce 可执行文件。同步更新 VERSION 与 companion/package.json。单个 VSIX 放入应用资源，启动器和监测器共用冻结运行时。解压测试按清单验证三份扩展脚本、启动器、重复启用和卸载。请勿在正在运行的应用目录里重建。
+
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python3 -m pip install -r requirements-build.txt
+bash verify.sh
+bash build.sh
+python3 -B tests/smoke_package.py
+python3 -B tests/audit_package.py
+```
+
+## Windows x64 和 Ubuntu x64
+
+可在 Mac 或 Linux 使用 uv 获取指定版本的独立运行时，再把运行时、源码、启动器和文档打包。无需在构建机执行异构二进制。输出在 dist。仅打单端时给 package.py 追加 windows 或 ubuntu。两个平台都需要到目标系统验证。
+
+```sh
+uv python install --install-dir build/runtimes --no-bin cpython-3.13.18-windows-x86_64-none cpython-3.13.18-linux-x86_64-gnu
+python3 -B package.py build/runtimes
+(cd dist && shasum -a 256 -c SHA256SUMS)
+```
+
+Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -B tests/audit_package.py` 检查本版所有压缩包，可追加需要排除的字符串作为参数。若同时打三端，先运行 Mac 构建，再运行 package.py 汇总当版校验清单。运行时来自 [uv 管理的 Python](https://docs.astral.sh/uv/guides/install-python/)，保留所带许可证。macOS 核心由 [PyInstaller](https://pyinstaller.org/en/stable/usage.html) 构建。正式分发前核对每个平台的第三方许可与清单。
+
+## 本地发布快照
+
+在独立的空目录用 `git archive HEAD` 导出已跟踪文件，初始化独立的 main 分支。发布仓库局部设置作者为 Agent Dock Contributors，邮箱为 contributors@agentdock.invalid。首个提交不继承开发仓库对象或远端。核对树哈希、提交与标签作者、路径、敏感数据和归档清单。使用发布仓库生成源码包。后续版本在发布仓库追加已审核的源码变化，避免合并开发仓库的历史。
+
+变更应用标识时须考虑用户偏好迁移和 macOS 的自动化权限。旧扩展 ID、旧缓存名和旧应用标识只用于兼容和卸载，不用于新安装的身份。
+
+## 发布门槛
+
+1. 从干净检出构建，运行单测、归档解压及启用撤销测试。在各目标系统运行 `python -B tests/smoke_package.py`，Ubuntu 无显示时用 `xvfb-run -a python3 -B tests/smoke_package.py`。测试仅使用隔离配置。GitHub Actions 工作流分三种系统构建和上传内部测试附件，不自动发布版本。
+2. 实机逐项检查启动、中文字体、折叠拖动、两个项目同时运行、审批、完成单次弹出、复制或跳转、关闭和重启。回滚后复查原有配置。记录操作系统、客户端版本、失败项和已知限制。
+3. 检查包内无私有路径、会话或密钥，签名、公证和许可审查完成后再生成最终散列。先核对 `git status --short` 和 `git diff --check`，再建立标签。内部测试通过不代表正式发行。

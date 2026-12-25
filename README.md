@@ -1,0 +1,33 @@
+# Agent Dock
+
+**2.0.0-beta.5** · [MIT](LICENSE) · macOS / Windows / Ubuntu
+
+在桌面边缘查看 Codex、Claude Code 和 OpenCode 的任务。拖动边签移位，单击展开。需要审批、回复或任务刚完成时，面板自动弹出。单击会话尝试返回原窗口，右键可复制助手会话 ID。Agent Dock 不代替你审批。
+
+## 安装
+
+解压完整安装包，保留外部目录中的卸载器。安装完成后打开浮窗，macOS 选择 **… → 接入管理**，Windows 和 Ubuntu 选择 **设置**。只启用需要的组件。新用户不必克隆源码、安装 Python 或手动编辑客户端设置。
+
+| 系统 | 安装 | 日常启动 | 卸载 |
+|---|---|---|---|
+| macOS 14+ Apple Silicon | `install.command` | `~/Applications/AgentDock.app` | `uninstall.command` |
+| Windows 10/11 x64 | `install.cmd` | `%LOCALAPPDATA%\Programs\AgentDock\AgentDock.cmd` | `uninstall.cmd` |
+| Ubuntu 24.04 x64 | `./install.sh` | `~/.local/opt/AgentDock/AgentDock.sh` | `./uninstall.sh` |
+
+Mac 用户升级时请退出旧浮窗后运行安装器，进入接入管理并选择「修复已启用项」。新版本自带 Codex 启动器和 **Agent Dock Companion**。后者合并了 Claude 编辑器和集成终端定位，旧扩展迁移完成后可在下次重开 VS Code 时释放。请等当前任务结束后再重开客户端。
+
+## 支持范围
+
+| 功能 | macOS | Windows / Ubuntu |
+|---|---|---|
+| Codex | 本地会话，VS Code 可选精确交互提醒 | 支持 Hook 的本地客户端 |
+| Claude Code | 用户 Hook、插件面板和终端定位 | 用户 Hook，定位可确认归属的窗口 |
+| OpenCode 2 | 数据库和插件，支持唯一终端 | 数据库和插件，尚无可靠窗口映射 |
+| ChatGPT 桌面普通聊天 | 按本地元数据尽力识别 | 暂不支持 |
+| 返回窗口 | VS Code、Ghostty、Terminal、iTerm2 | Win32 或 X11 窗口级定位，不切换内部分屏或标签 |
+
+Ubuntu 窗口定位需要 X11、wmctrl 和 xprop。原生 Wayland、远程窗口及多个候选窗口可能无法定位。状态记录保留时间可能长于对应的进程，无法核对时会提示。完成提醒约保留 15 分钟。
+
+当前为测试版，Mac 采用本地签名，尚未公证。Windows 包需要实机验收。请核对包来源和校验清单，不要关闭系统防护。
+
+[安装、迁移与卸载](docs/setup.md) · [Mac 操作](docs/legacy-mac.md) · [数据与隐私](docs/architecture.md) · [构建与测试](docs/release.md) · [路线图](docs/roadmap.md) · [变更记录](CHANGELOG.md)

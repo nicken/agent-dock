@@ -1,0 +1,153 @@
+#!/usr/bin/python3 -I
+"""Observe only app-server stdout. stdin goes directly to the bundled Codex binary."""
+import json
+import os
+import platform
+import re
+import signal
+import subprocess
+import sys
+import tempfile
+import uuid
+from pathlib import Path
+
+CACHE = Path.home() / "Library/Caches/app.agentdock.desktop"
+WAITS = {
+    "item/commandExecution/requestApproval": "approval",
+    "item/fileChange/requestApproval": "approval",
+    "item/permissions/requestApproval": "approval",
+    "execCommandApproval": "approval",
+    "applyPatchApproval": "approval",
+    "item/tool/requestUserInput": "input",
+    "mcpServer/elicitation/request": "input",
+}
+
+
+def bundled():
+    root = Path.home() / ".vscode/extensions"
+    arch = "aarch64" if platform.machine() == "arm64" else "x86_64"
+    def binary(directory):
+        return directory / "bin" / ("macos-" + arch) / "codex"
+    try:
+        entries = json.loads((root / "extensions.json").read_bytes())
+        for entry in entries:
+            if entry["identifier"]["id"].lower() == "openai.chatgpt":
+                folder = Path(entry["location"]["path"])
+                if folder.parent == root and folder.name.startswith("openai.chatgpt-") and binary(folder).is_file():
+                    return binary(folder)
+    except (OSError, ValueError, KeyError):
+        pass
+    found = [binary(p) for p in root.glob("openai.chatgpt-*") if binary(p).is_file()]
+    return max(found, key=lambda p: tuple(map(int, re.findall(r"\d+", p.parents[2].name)[:3])))
+
+
+class Observer:
+    def __init__(self):
+        self.states = {}
+        self.pending = {}
+        self.events = {}
+        self.serial = 0
+
+    def event(self, msg):
+        method = msg.get("method", "")
+        p = msg.get("params") or {}
+        tid = p.get("threadId") or p.get("conversationId")
+        if not isinstance(tid, str) or str(uuid.UUID(tid)) != tid:
+            return False
+        old = self.states.get(tid)
+        requests = self.pending.setdefault(tid, {})
+        fresh = method in WAITS and msg.get("id") not in requests
+        if method in WAITS:
+            requests[msg["id"]] = WAITS[method]
+            state = "approval" if "approval" in requests.values() else "input"
+        elif method == "serverRequest/resolved":
+            requests.pop(p.get("requestId"), None)
+            state = "approval" if "approval" in requests.values() else "input" if requests else "running"
+        elif method == "thread/status/changed":
+            status = p["status"]
+            flags = status.get("activeFlags", [])
+            if status["type"] != "active":
+                requests.clear()
+                state = None
+            elif "waitingOnApproval" in flags:
+                state = "approval"
+            elif "waitingOnUserInput" in flags:
+                state = "input"
+            else:
+                requests.clear()
+                state = "running"
+        elif method in ("turn/completed", "thread/closed", "thread/archived", "turn/started"):
+            requests.clear()
+            state = "running" if method == "turn/started" else None
+        else:
+            return False
+        if state is None:
+            self.states.pop(tid, None)
+            self.pending.pop(tid, None)
+        else:
+            self.states[tid] = state
+        if state not in ("approval", "input"):
+            self.events.pop(tid, None)
+        elif fresh or state != old:
+            self.serial += 1
+            self.events[tid] = self.serial
+        return state != old or fresh
+
+
+def publish(path, states):
+    CACHE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=CACHE, delete=False) as temp:
+        temp.write(json.dumps(states).encode())
+    os.replace(temp.name, path)
+
+
+def main():
+    args = [str(bundled()), *sys.argv[1:]]
+    if "app-server" not in args or "--listen" in args:
+        os.execv(args[0], args)
+    child = subprocess.Popen(args, stdout=subprocess.PIPE, bufsize=0)
+    for sig in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sig, lambda number, frame: child.send_signal(number))
+    path = CACHE / ("%s-%s-%s.json" % (child.pid, os.getpid(), os.getppid()))
+    observer = Observer()
+    partial = bytearray()
+    skipping = False
+    try:
+        try:
+            publish(path, {})
+        except OSError:
+            pass
+        while True:
+            chunk = os.read(child.stdout.fileno(), 65536)
+            if not chunk:
+                break
+            # Preserve original framing, bytes and ordering even for unknown messages.
+            rest = memoryview(chunk)
+            while rest:
+                rest = rest[os.write(1, rest):]
+            for part in chunk.splitlines(keepends=True):
+                if not skipping:
+                    partial.extend(part)
+                    if len(partial) > 4 * 1024 * 1024:
+                        skipping = True
+                if not part.endswith(b"\n"):
+                    continue
+                try:
+                    if not skipping and observer.event(json.loads(partial)):
+                        publish(path, dict(observer.states, _events=observer.events))
+                except Exception:
+                    pass  # Monitoring must never interfere with the editor.
+                partial.clear()
+                skipping = False
+    except BrokenPipeError:
+        child.terminate()
+    finally:
+        try:
+            path.unlink()
+        except OSError:
+            pass
+    return child.wait()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

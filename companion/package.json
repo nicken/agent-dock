@@ -1,0 +1,14 @@
+{
+  "name": "companion",
+  "publisher": "agentdock",
+  "displayName": "Agent Dock Companion",
+  "description": "Focus local Claude Code editor tabs and integrated terminals from Agent Dock on macOS.",
+  "version": "2.0.0-beta.5",
+  "license": "MIT",
+  "private": true,
+  "engines": {"vscode": "^1.90.0"},
+  "extensionKind": ["ui"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "capabilities": {"untrustedWorkspaces": {"supported": false}}
+}

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>app.agentdock.desktop</string>
+<key>CFBundleName</key><string>Agent Dock</string>
+<key>CFBundleDisplayName</key><string>Agent Dock</string>
+<key>CFBundleExecutable</key><string>AgentDock</string>
+<key>CFBundleVersion</key><string>10</string>
+<key>CFBundleShortVersionString</key><string>2.0.0</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSMinimumSystemVersion</key><string>14.0</string>
+<key>LSUIElement</key><true/>
+<key>NSAppleEventsUsageDescription</key><string>点击终端会话时，查找并聚焦对应的终端标签页。</string>
+</dict></plist>

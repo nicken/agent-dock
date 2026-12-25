@@ -1,0 +1,107 @@
+import AppKit
+
+struct DockState {
+    var folded = true
+    private var alerts = Set<String>()
+    private var dismissed = Set<String>()
+    private var previousActive = Set<String>()
+    private var seen = [String: Date]()
+    private var lastScan: Date?
+    private var automaticRequest = false
+    private var closeAfter = Date.distantPast
+    private(set) var highlights = Set<String>()
+
+    // Only successful scans advance the baseline. Don't replay the initial history.
+    mutating func ingest(_ incoming: Set<String>, active: Set<String> = [],
+                         completed: [String: Int] = [:], now: Date) -> Bool {
+        let newRequest = !incoming.subtracting(alerts).isEmpty
+        alerts = incoming
+        dismissed.formIntersection(incoming)
+        seen = seen.filter { now.timeIntervalSince($0.value) < 1800 }
+        var fresh = Set<String>()
+        for (key, stamp) in completed {
+            if let lastScan, seen[key] == nil,
+               previousActive.contains(key) || stamp >= Int(lastScan.timeIntervalSince1970) - 2 {
+                fresh.insert(key)
+            }
+            seen[key] = now
+        }
+        previousActive = active
+        lastScan = now
+        highlights.formIntersection(completed.keys)
+        if newRequest || !fresh.isEmpty {
+            folded = false
+            if newRequest { automaticRequest = true }
+            if !fresh.isEmpty {
+                highlights.formUnion(fresh)
+                closeAfter = now + 8
+            }
+        }
+        if automaticRequest && incoming.isEmpty {
+            automaticRequest = false
+            closeAfter = max(closeAfter, now + 3)
+        }
+        return newRequest || !fresh.isEmpty
+    }
+
+    mutating func show(_ expanded: Bool, now: Date) {
+        folded = !expanded
+        automaticRequest = false
+        if !expanded {
+            dismissed = alerts
+            highlights.removeAll()
+        }
+        closeAfter = expanded ? now + 8 : .distantPast
+    }
+
+    mutating func idle(pointerInside: Bool, now: Date) {
+        guard !folded else { return }
+        if pointerInside { closeAfter = now + 8 }
+        if now >= closeAfter {
+            highlights.removeAll()
+            if alerts.isSubset(of: dismissed) { folded = true }
+        }
+    }
+}
+
+// AppKit screen coordinates are in points, with the origin at the bottom left.
+struct TabPress {
+    let start: NSPoint
+    let original: NSRect
+    private(set) var moved = false
+
+    mutating func frame(at point: NSPoint) -> NSRect? {
+        let dx = point.x - start.x
+        let dy = point.y - start.y
+        if !moved && dx * dx + dy * dy < 16 { return nil }
+        moved = true
+        return original.offsetBy(dx: dx, dy: dy)
+    }
+}
+
+struct PanelPosition {
+    let left: Bool
+    let gap: CGFloat
+    let top: CGFloat
+
+    init(left: Bool, gap: CGFloat, top: CGFloat) {
+        self.left = left
+        self.gap = gap
+        self.top = top
+    }
+
+    init(dropped frame: NSRect, on screen: NSRect) {
+        left = frame.midX < screen.midX
+        let distance = left ? frame.minX - screen.minX : screen.maxX - frame.maxX
+        gap = distance <= 12 ? 0 : distance
+        top = min(screen.maxY, max(screen.minY + frame.height, frame.maxY))
+    }
+
+    func frame(size: NSSize, on screen: NSRect, folded: Bool) -> NSRect {
+        let inset = max(folded ? 0 : 8, gap)
+        let x = left ? screen.minX + inset : screen.maxX - size.width - inset
+        return NSRect(x: max(screen.minX, min(screen.maxX - size.width, x)),
+                      y: max(screen.minY, min(screen.maxY - size.height, top - size.height)),
+                      width: size.width, height: size.height)
+    }
+}
