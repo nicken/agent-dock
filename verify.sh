@@ -10,8 +10,8 @@ if [[ $(uname -s) = Darwin ]]; then
   mkdir -p build
   swiftc -module-cache-path "$PWD/build/swift" Dock.swift DockTests.swift -o build/test-dock
   build/test-dock
-  swiftc -module-cache-path "$PWD/build/swift" PanelTests.swift Dock.swift Panel.swift Navigate.swift -o build/test-panel
+  swiftc -module-cache-path "$PWD/build/swift" PanelTests.swift Dock.swift Panel.swift Navigate.swift Theme.swift -o build/test-panel
   build/test-panel
-  swiftc -swift-version 5 -module-cache-path "$PWD/build/swift" tests/SettingsTests.swift Settings.swift Navigate.swift -o build/test-settings
+  swiftc -swift-version 5 -module-cache-path "$PWD/build/swift" tests/SettingsTests.swift Settings.swift Navigate.swift Theme.swift -o build/test-settings
   python3 -IB monitor.py --manage status | build/test-settings
 fi

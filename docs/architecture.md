@@ -55,3 +55,27 @@ Hook 触发时记录可验证的窗口句柄、进程号及创建时间。Window
 ## 参考接口
 
 [Claude Code Hooks](https://code.claude.com/docs/en/hooks)、[OpenCode 服务插件](https://opencode.ai/docs/build/plugins/server/)、[Codex Hooks](https://developers.openai.com/codex/hooks/)、[Codex App Server](https://developers.openai.com/codex/app-server/)。
+
+## DeepSeek Harness
+
+目前支持手动检测桌面客户端的本地缓存结构，在 macOS 的 0.3.0-rc.5 上核对过。运行以下任一命令即可查看汇总。
+
+```sh
+# 已安装的 Mac 应用
+~/Applications/AgentDock.app/Contents/Resources/core/agentdock-core --probe-dsh
+# 源码目录
+python3 -IB monitor.py --probe-dsh
+```
+
+检测器从 `~/.dsh/storages/workspace.json` 合并各工作区的会话 ID，去重并排除归档项。仅对这些 ID 解析 `session_projcache/sessions` 下的 JSON。缓存可能包含正文，程序在内存中解析，只输出数量和检测结果，不记录 ID、标题、问题或正文，不连接网络，不修改客户端配置。常规浮窗轮询不读取这些文件。
+
+| 输出 | 含义 |
+|---|---|
+| status | ok 表示结构可读，missing 表示未找到索引，unavailable 表示无法安全解析索引，partial 表示部分缓存不可用 |
+| unarchived | 未归档会话数，含历史任务和空白页 |
+| blank / open / closed / unknown | 空白、回合开启、回合关闭、信息不足。四项合计等于 unarchived |
+| with_questions | 有未清空问题列表的会话数，可能与回合计数重叠 |
+
+例如，启动客户端时即使发现多条 closed 记录，也不会弹出完成通知。turnOpen 只描述回合边界，不能据此判断待审批。回合字段冲突、单文件超过 8 MiB 或读取中断时保留未知状态。
+
+下一步在单独的测试会话里依次核对启动、提问、审批、取消、成功、失败及重启。只有能区分这些状态、对连续事件去重后才接入浮窗。跳转需要在两个工作区交叉验证目标会话和焦点回执，暂不向客户端投递未经验证的链接。

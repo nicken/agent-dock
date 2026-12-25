@@ -1,10 +1,6 @@
 import SwiftUI
 import AppKit
 
-let mint = Color(red: 0.40, green: 0.91, blue: 0.77)
-let amber = Color(red: 1, green: 0.76, blue: 0.34)
-let sky = Color(red: 0.52, green: 0.77, blue: 1)
-
 extension Session {
     var eventKey: String { id + "/" + turn }
     var label: String {
@@ -31,11 +27,11 @@ extension Session {
     }
     var tint: Color {
         switch phase {
-        case "approval", "input": return amber
-        case "uncertain": return .white.opacity(0.75)
-        case "completed": return mint
-        case "interrupted", "failed": return Color(red: 1, green: 0.56, blue: 0.54)
-        default: return sky
+        case "approval", "input": return DockTheme.attention
+        case "uncertain": return DockTheme.muted
+        case "completed": return DockTheme.accent
+        case "interrupted", "failed": return DockTheme.failure
+        default: return DockTheme.running
         }
     }
 }
@@ -215,9 +211,9 @@ struct Entry: View {
     var hover: Bool { board.hovered == row.id }
     var justFinished: Bool { row.phase == "completed" && board.dock.highlights.contains(row.eventKey) }
     var backgroundTint: Color {
-        if hover { return Color.white.opacity(0.105) }
-        if row.waiting { return amber.opacity(0.08) }
-        return justFinished ? mint.opacity(0.12) : .clear
+        if hover { return DockTheme.running.opacity(0.08) }
+        if row.waiting { return DockTheme.attention.opacity(0.065) }
+        return justFinished ? DockTheme.accent.opacity(0.065) : .clear
     }
     var unresolved: Bool { row.assistant && row.target.isEmpty }
     var subtitle: String { row.assistant ? row.source : "\(row.source)  /  \(row.project)" }
@@ -229,11 +225,11 @@ struct Entry: View {
                     VStack(alignment: .leading, spacing: 5) {
                         Text(row.title).font(.system(size: 13, weight: .medium)).lineLimit(1)
                         Text(subtitle).font(.system(size: 10.5))
-                            .foregroundStyle(Color.white.opacity(0.6)).lineLimit(1).truncationMode(.middle)
+                            .foregroundStyle(DockTheme.muted).lineLimit(1).truncationMode(.middle)
                     }.frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .trailing, spacing: 5) {
                         Text(justFinished ? "刚完成" : row.label).font(.system(size: 11, weight: .semibold)).foregroundStyle(row.tint)
-                        Text(hover ? (unresolved ? "未定位" : "前往 ↗") : elapsed).font(.system(size: 10)).foregroundStyle(Color.white.opacity(0.6))
+                        Text(hover ? (unresolved ? "未定位" : "前往 ↗") : elapsed).font(.system(size: 10)).foregroundStyle(DockTheme.muted)
                     }
                 }.contentShape(Rectangle())
     }
@@ -277,20 +273,20 @@ struct PanelView: View {
     @ObservedObject var board: Board
     var header: some View {
         HStack(spacing: 8) {
-            Image(systemName: "square.stack.3d.up.fill").foregroundStyle(board.waiting > 0 ? amber : mint)
+            Image(systemName: "square.stack.3d.up.fill").foregroundStyle(board.waiting > 0 ? DockTheme.attention : DockTheme.accent)
             if !board.folded { Text("会话").font(.system(size: 15, weight: .bold)) }
             Text("\(board.active) 进行中").font(.system(size: 12, weight: .medium)).monospacedDigit()
             if board.waiting > 0 {
-                Text("\(board.waiting) 待处理").foregroundStyle(amber).font(.system(size: 11, weight: .bold))
+                Text("\(board.waiting) 待处理").foregroundStyle(DockTheme.attention).font(.system(size: 11, weight: .bold))
             } else if !board.dock.highlights.isEmpty {
-                Text("\(board.dock.highlights.count) 刚完成").foregroundStyle(mint).font(.system(size: 11, weight: .bold))
+                Text("\(board.dock.highlights.count) 刚完成").foregroundStyle(DockTheme.accent).font(.system(size: 11, weight: .bold))
             } else if board.uncertain > 0 {
                 Text("\(board.uncertain) 待确认").foregroundStyle(.secondary).font(.system(size: 11))
             } else if board.rows.count > board.active {
-                Text("\(board.rows.count - board.active) 已结束").foregroundStyle(mint).font(.system(size: 11))
+                Text("\(board.rows.count - board.active) 已结束").foregroundStyle(DockTheme.accent).font(.system(size: 11))
             }
             Spacer(minLength: 0)
-        }.overlay(DragArea()).help("拖动调整悬浮窗位置")
+        }
     }
     var menu: some View {
         Menu {
@@ -318,10 +314,10 @@ struct PanelView: View {
         Button { board.expand(true) } label: {
             VStack(spacing: 6) {
                 Image(systemName: board.waiting > 0 ? "bell.fill" : "square.stack.3d.up.fill")
-                    .font(.system(size: 13)).foregroundStyle(board.waiting > 0 ? amber : mint)
+                    .font(.system(size: 13)).foregroundStyle(board.waiting > 0 ? DockTheme.attention : DockTheme.accent)
                 Text("\(board.active)").font(.system(size: 13, weight: .bold)).monospacedDigit()
                 Image(systemName: board.left ? "chevron.right" : "chevron.left")
-                    .font(.system(size: 10, weight: .bold)).foregroundStyle(Color.white.opacity(0.7))
+                    .font(.system(size: 10, weight: .bold)).foregroundStyle(DockTheme.muted)
             }.frame(width: 30, height: 72).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityLabel("展开会话面板")
          .help("拖动移位，单击展开 · \(board.active) 进行中，\(board.waiting) 待处理")
@@ -331,15 +327,16 @@ struct PanelView: View {
             if board.folded { tab } else { details }
         }
         .frame(width: board.size.width, height: board.size.height)
-        .background(LinearGradient(colors: [Color(red: 0.115, green: 0.14, blue: 0.175), Color(red: 0.065, green: 0.075, blue: 0.105)], startPoint: .topLeading, endPoint: .bottomTrailing))
+        .foregroundStyle(DockTheme.ink)
+        .background(DockTheme.paper)
         .clipShape(RoundedRectangle(cornerRadius: board.folded ? 11 : 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: board.folded ? 11 : 16, style: .continuous).strokeBorder(.white.opacity(0.16), lineWidth: 1).allowsHitTesting(false))
-        .preferredColorScheme(.dark)
+        .overlay(RoundedRectangle(cornerRadius: board.folded ? 11 : 16, style: .continuous).strokeBorder(DockTheme.line, lineWidth: 1).allowsHitTesting(false))
+        .environment(\.colorScheme, .light)
     }
     var details: some View {
         VStack(spacing: 0) {
             HStack(spacing: 8) {
-                header
+                header.overlay(DragArea()).help("拖动调整悬浮窗位置")
                 if !board.folded { menu }
                 Button { board.expand(false) } label: {
                     Image(systemName: board.left ? "chevron.left" : "chevron.right")
@@ -348,7 +345,7 @@ struct PanelView: View {
             }.padding(.horizontal, 14).frame(height: 44)
             if !board.folded {
                 if !board.message.isEmpty {
-                    Text(board.message).font(.system(size: 11)).foregroundStyle(amber).frame(height: 32)
+                    Text(board.message).font(.system(size: 11)).foregroundStyle(DockTheme.attention).frame(height: 32)
                 }
                 if board.rows.isEmpty {
                     VStack(spacing: 6) {
@@ -361,11 +358,11 @@ struct PanelView: View {
                     }.frame(height: CGFloat(board.count * 62))
                 }
                 HStack(spacing: 6) {
-                    Circle().fill(board.message.isEmpty ? mint : amber).frame(width: 5, height: 5)
+                    Circle().fill(board.message.isEmpty ? DockTheme.accent : DockTheme.attention).frame(width: 5, height: 5)
                     Text(footer).lineLimit(1).minimumScaleFactor(0.85)
                     Spacer()
                     Text(board.clock, format: .dateTime.hour(.twoDigits(amPM: .omitted)).minute().second()).monospacedDigit()
-                }.padding(.horizontal, 15).frame(height: 32).font(.system(size: 10.5)).foregroundStyle(.white.opacity(0.58))
+                }.padding(.horizontal, 15).frame(height: 32).font(.system(size: 10.5)).foregroundStyle(DockTheme.muted)
                   .overlay(alignment: .top) { Divider().opacity(0.55) }
             }
         }

@@ -5,6 +5,9 @@ struct Integration: Decodable, Identifiable {
     let key, label, state, detail: String
     let active: Bool
     var id: String { key }
+    var tone: Color {
+        state == "on" ? DockTheme.accent : state == "off" ? DockTheme.muted : DockTheme.attention
+    }
     var glyph: String {
         switch key {
         case "claude": return "bubble.left.and.bubble.right"
@@ -65,25 +68,28 @@ struct SettingsPanel: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 Text("接入管理").font(.title2.bold())
-                Text(model.version).foregroundStyle(.secondary)
+                Text(model.version).foregroundStyle(DockTheme.muted)
                 Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 Button("重新检测") { model.run("status") }
             }
             Text("按需启用本机助手。停用会撤销对应的监听或扩展，不会关闭正在执行的任务。")
-                .font(.callout).foregroundStyle(.secondary)
+                .font(.callout).foregroundStyle(DockTheme.muted)
             VStack(spacing: 0) {
                 ForEach(model.rows) { row in
                     HStack(spacing: 12) {
-                        Image(systemName: row.glyph).font(.title2).frame(width: 28)
+                        Image(systemName: row.glyph).font(.title3)
+                            .foregroundStyle(row.tone).frame(width: 34, height: 34)
+                            .background(row.tone.opacity(0.08), in: RoundedRectangle(cornerRadius: 9))
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Text(row.label).fontWeight(.medium)
                                 Text(["on":"已配置", "off":"未启用", "blocked":"需检查", "repair":"待修复"][row.state] ?? "")
-                                    .font(.caption).foregroundStyle(row.state == "on" ? Color.green :
-                                        row.state == "off" ? Color.secondary : Color.orange)
+                                    .font(.caption.weight(.medium)).foregroundStyle(row.tone)
+                                    .padding(.horizontal, 7).padding(.vertical, 3)
+                                    .background(row.tone.opacity(0.08), in: Capsule())
                             }
-                            Text(row.detail).foregroundStyle(.secondary).font(.callout).lineLimit(2)
+                            Text(row.detail).foregroundStyle(DockTheme.muted).font(.callout).lineLimit(2)
                         }
                         Spacer()
                         if row.state != "on" && row.state != "blocked" {
@@ -95,9 +101,10 @@ struct SettingsPanel: View {
                     }.padding(.horizontal, 14).frame(height: 69)
                     if row.id != model.rows.last?.id { Divider().padding(.leading, 54) }
                 }
-            }.background(.background, in: RoundedRectangle(cornerRadius: 12))
+            }.background(DockTheme.paper, in: RoundedRectangle(cornerRadius: 12))
+             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(DockTheme.line).allowsHitTesting(false))
             Spacer(minLength: 0)
-            Text(model.message).font(.callout).foregroundStyle(model.failed ? Color.orange : Color.secondary)
+            Text(model.message).font(.callout).foregroundStyle(model.failed ? DockTheme.failure : DockTheme.muted)
                 .frame(height: 36, alignment: .leading)
             Divider()
             HStack {
@@ -106,6 +113,10 @@ struct SettingsPanel: View {
                 Button("修复已启用项") { model.run("repair", "all") }
             }
         }.padding(24).frame(width: 545, height: 527)
+        .background(DockTheme.canvas)
+        .foregroundStyle(DockTheme.ink)
+        .tint(DockTheme.accent)
+        .environment(\.colorScheme, .light)
         .disabled(model.busy)
         .onAppear { if model.rows.isEmpty { model.run("status") } }
         .alert("卸载全部接入？", isPresented: $model.confirming) {

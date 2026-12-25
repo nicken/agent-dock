@@ -492,6 +492,10 @@ if __name__ == "__main__":
     if getattr(sys, "frozen", False) and Path(sys.executable).name == "codex-bridge":
         import codex_bridge
         sys.exit(codex_bridge.main())
+    if sys.argv[1:] == ["--probe-dsh"]:
+        import harness
+        print(json.dumps(harness.probe(HOME / ".dsh")))
+        sys.exit(0)
     if sys.argv[1:2] == ["--manage"]:
         import manager
         sys.exit(manager.cli(sys.argv[2:]))

@@ -16,7 +16,7 @@ cp codex-bridge "$stage/lib/codex_bridge.py"
 python3 -m PyInstaller --noconfirm --clean --log-level WARN --onedir --distpath "$stage/runtime" --workpath build/work --specpath build --name agentdock-core --paths "$stage/lib" --exclude-module tkinter --add-data "$PWD/opencode.js:." monitor.py
 ditto "$stage/runtime/agentdock-core" "$dir/Resources/core"
 cp "$dir/Resources/core/agentdock-core" "$dir/Resources/core/codex-bridge"
-swiftc -swift-version 5 -module-cache-path "$PWD/build/swift" -target "$(uname -m)-apple-macos14.0" -O main.swift Navigate.swift Panel.swift Dock.swift Settings.swift -o "$dir/MacOS/AgentDock"
+swiftc -swift-version 5 -module-cache-path "$PWD/build/swift" -target "$(uname -m)-apple-macos14.0" -O main.swift Navigate.swift Theme.swift Panel.swift Dock.swift Settings.swift -o "$dir/MacOS/AgentDock"
 cp -R companion "$stage/companion"
 cp LICENSE "$stage/companion/"
 cmd=("${VSCE_BIN:-}")

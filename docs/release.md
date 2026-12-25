@@ -7,11 +7,21 @@
 - main 保持可构建，功能用 feat/主题，修复用 fix/主题。提交按 feat、fix、test、docs、build 分组。合并前审阅测试结果与配置影响。
 - 接入、界面或打包变更与对应文档同一次合并。README 只保留用户入口和能力表。安装步骤归 setup，状态与隐私归 architecture，验收归 roadmap。版本变化写入 CHANGELOG。
 - 版本取自 VERSION。预发布示例为 2.0.0-beta.1。更新 Info.plist 的三段数值版号并递增构建号。通过验收后建立同名带 v 前缀的附注标签，不复用标签。v1.4.0 对应原始 Mac 源码。
-- 不提交 dist、构建缓存、个人配置、真实会话、证书或令牌。没有默认远端。只有经授权连接仓库后才推送与发布。项目代码采用 MIT。随包的第三方运行时按其自身许可分发。
+- 不提交 dist、构建缓存、个人配置、真实会话、证书或令牌。公开仓库为 [nicken/agent-dock](https://github.com/nicken/agent-dock)，只从独立发布仓库推送。项目代码采用 MIT。随包的第三方运行时按其自身许可分发。
 
 ## 测试
 
 根目录执行 `bash verify.sh`。依赖 Python 3.13 和 Node.js 22 或更新版本。macOS 还需要 Xcode Command Line Tools，额外执行原有的 Python 测试与浮窗与设置页的 Swift 测试。可运行 `python3 -IB monitor.py --check` 作只读诊断。涉及会话的测试只使用合成数据和临时配置。
+
+## 首页预览
+
+在 Mac 上用合成会话重新渲染预览。图中标题和项目名均为示例。配色由 Theme.swift 与 palette.py 维护，浅底深字，待处理为橙色，进行中为蓝色，完成为青绿色，错误为红色。所有状态同时显示文字。
+
+```sh
+mkdir -p build
+swiftc -swift-version 5 tests/Preview.swift Panel.swift Theme.swift Dock.swift Navigate.swift -o build/preview
+build/preview
+```
 
 ## macOS
 

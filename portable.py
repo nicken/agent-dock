@@ -7,8 +7,7 @@ from providers import collect, STORE, ENDED, WAIT, NAMES
 
 PHASE = {"running": "执行中", "approval": "待审批", "input": "待回复", "failed": "失败",
          "completed": "已完成", "interrupted": "已中断", "uncertain": "待确认"}
-BG, CARD, MUTED = "#121820", "#1c2531", "#adbbcd"
-MINT, GOLD, WHITE = "#64e3c4", "#ffce76", "#f6f9ff"
+from palette import BG, CARD, MUTED, TEAL, GOLD, INK, LINE, BLUE, RED
 
 
 class Alerts:
@@ -68,7 +67,7 @@ class Panel:
         c.delete("all")
         active = sum(r["phase"] not in ENDED for r in self.rows)
         waiting = len(self.alerts.waiting)
-        accent = GOLD if waiting or self.warnings else MINT
+        accent = GOLD if waiting or self.warnings else TEAL
         self.page = min(self.page, max(0, (len(self.rows)-1)//self.per))
         items = self.rows[self.page*self.per:(self.page+1)*self.per]
         w, h = (352, 88 + 60 * max(1, len(items))) if self.expanded else (38, 78)
@@ -76,38 +75,40 @@ class Panel:
         x = self.x if self.x < self.sw/2 else self.x + 38-w
         self.left, self.top = max(0, min(self.sw-w, x)), max(0, min(self.sh-h, self.y))
         self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
-        c.create_rectangle(0,0,w-1,h-1,outline="#354151")
-        def label(x,y,text,color=WHITE,size=10,anchor="w",bold=False):
+        c.create_rectangle(0,0,w-1,h-1,outline=LINE)
+        def label(x,y,text,color=INK,size=10,anchor="w",bold=False):
             c.create_text(x,y,text=text,fill=color,anchor=anchor,
                           font=("Segoe UI",size,"bold" if bold else "normal"))
         if not self.expanded:
             for n in range(3):
                 y = 13+n*4
                 c.create_line(10,y,19,y+4,28,y,fill=accent,width=2)
-            label(19,43,str(active),WHITE,13,"center",True)
+            label(19,43,str(active),INK,13,"center",True)
             label(19,64,"!" if waiting or self.warnings else ("‹" if self.x>self.sw/2 else "›"),accent,13,"center")
             return
-        label(15,23,"Agent Dock",MINT,12,bold=True)
+        label(15,23,"Agent Dock",TEAL,12,bold=True)
         label(116,23,f"{active} 活跃   {waiting} 待处理",GOLD if waiting else MUTED,9)
-        label(246,23,"设置",MINT,9,"center")
+        label(246,23,"设置",TEAL,9,"center")
         label(288,23,"收起",MUTED,9,"center")
         label(330,23,"×",MUTED,15,"center")
         if not items:
-            label(16,68,"正在等待新任务",WHITE,11)
+            label(16,68,"正在等待新任务",INK,11)
             label(16,91,"点设置，按需启用助手。",MUTED,9)
         for i, r in enumerate(items):
             y = 46 + 60*i
-            c.create_rectangle(7,y,345,y+55,fill=CARD,outline="")
             phase = r["phase"]
-            color = GOLD if phase in WAIT else MINT if phase=="completed" else "#8ebfff" if phase=="running" else MUTED
-            label(16,y+16,NAMES[r["app"]],WHITE,10,bold=True)
+            fill = "#fff6e9" if phase in WAIT else "#edf8f5" if phase == "completed" else CARD
+            c.create_rectangle(7,y,345,y+55,fill=fill,outline="")
+            color = GOLD if phase in WAIT else {"completed": TEAL, "running": BLUE,
+                                                "failed": RED, "interrupted": RED}.get(phase, MUTED)
+            label(16,y+16,NAMES[r["app"]],INK,10,bold=True)
             label(16,y+38,r["project"][:14]+"  ·  "+r["id"][-8:],MUTED,8)
             label(333,y+18,PHASE[phase],color,10,"e")
         label(14,h-20,self.status or " ".join(self.warnings) or "单击定位窗口 · 右键复制 ID",MUTED,9)
         if len(self.rows)>self.per:
-            label(265,h-21,"‹",MINT,15,"center")
-            label(296,h-20,str(self.page+1),WHITE,10,"center")
-            label(329,h-21,"›",MINT,15,"center")
+            label(265,h-21,"‹",TEAL,15,"center")
+            label(296,h-20,str(self.page+1),INK,10,"center")
+            label(329,h-21,"›",TEAL,15,"center")
 
     def press(self,e):
         self.start = e.x_root, e.y_root, self.left, self.top

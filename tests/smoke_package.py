@@ -49,6 +49,7 @@ with tempfile.TemporaryDirectory() as tmp:
         app = home / ("local/Programs/AgentDock" if target=="windows" else ".local/opt/AgentDock")
         cmd = [str(app/"runtime"/exe), "-IB", str(app/"monitor.py")]
         subprocess.run(cmd+["--ui-test"],env=env,check=True,timeout=20)
+    assert json.loads(subprocess.check_output(cmd+["--probe-dsh"], env=env)) == {"status": "missing"}
     sources = ["claude","opencode","codex"]
     def manage(*args):
         report = json.loads(subprocess.check_output(cmd+["--manage",*args], env=env))

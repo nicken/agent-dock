@@ -47,6 +47,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         if settings == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 545, height: 527),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: .aqua)
             window.title = "Agent Dock"
             window.isReleasedWhenClosed = false
             window.center()
@@ -66,6 +67,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if NSScreen.screens.contains(where: { $0.visibleFrame.contains(NSPoint(x: p.x - 1, y: p.y - 1)) }) { anchor = p }
         }
         panel = FloatingPanel(contentRect: NSRect(origin: .zero, size: board.size), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        panel.appearance = NSAppearance(named: .aqua)
         panel.isReleasedWhenClosed = false
         panel.backgroundColor = .clear
         panel.isOpaque = false

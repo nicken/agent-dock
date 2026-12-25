@@ -25,7 +25,7 @@ def stage(target, runtimes, folder):
             raise FileNotFoundError(runtime / f)
     folder.mkdir()
     for f in ("README.md", "CHANGELOG.md", "VERSION", "monitor.py", "providers.py", "integrations.py",
-              "portable.py", "desktop.py", "opencode.js", "LICENSE", "configure.py", "manager.py",
+              "palette.py", "harness.py", "portable.py", "desktop.py", "opencode.js", "LICENSE", "configure.py", "manager.py",
               "native_windows.py", "windows_api.py", "portable_settings.py", "installer.py"):
         shutil.copy2(HERE / f, folder)
     shutil.copytree(HERE / "docs", folder / "docs")
