@@ -119,15 +119,19 @@ struct TabHover {
     }
 
     mutating func update(point: NSPoint, tab: NSRect, screen: NSRect, now: Date) -> Bool {
-        let edge = tab.midX < screen.midX ? screen.minX : screen.maxX - 7
-        let strip = NSRect(x: edge, y: tab.minY - 12, width: 7, height: tab.height + 24)
+        let left = tab.midX < screen.midX
+        let edge = left ? screen.minX : screen.maxX - 12
+        let strip = NSRect(x: edge, y: tab.midY - 40, width: 12, height: 80)
+        // Before reveal keep the hit area narrow. The wider counter must not
+        // intercept normal pointer travel over the neighbouring application.
+        let handle = NSRect(x: left ? tab.minX : tab.maxX - 30, y: tab.midY - 36, width: 30, height: 72)
         // After revealing a detached tab, let the user cross the gap to reach it.
         let inside = visible ? tab.union(strip).insetBy(dx: -4, dy: -4).contains(point)
-            : tab.contains(point) || strip.contains(point)
+            : handle.contains(point) || strip.contains(point)
         if inside == visible {
             since = nil
         } else if let start = since {
-            if now.timeIntervalSince(start) >= (visible ? 0.35 : 0.12) {
+            if now.timeIntervalSince(start) >= (visible ? 0.35 : 0.04) {
                 visible = inside
                 since = nil
             }

@@ -32,6 +32,13 @@ import AppKit
         precondition(leftMark.minX == secondary.minX && leftMark.midY == clamped.midY)
         precondition(secondary.contains(leftMark) && screen.contains(rightMark))
         precondition(rightMark.contains(rightEdge) && rightMark.width < 7 && rightMark.height < dropped.height)
+        // The first sample can arrive almost one full polling interval after entry.
+        var brief = TabHover()
+        precondition(!brief.update(point: rightEdge, tab: dropped, screen: screen, now: start + 0.05))
+        guard brief.update(point: rightEdge, tab: dropped, screen: screen, now: start + 0.10) else {
+            print("FAIL: marker still hidden after two samples at 50 and 100 ms")
+            exit(1)
+        }
         func sample(_ pt: NSPoint, _ offset: Double) -> Bool {
             hover.update(point: pt, tab: dropped, screen: screen, now: start + offset)
         }

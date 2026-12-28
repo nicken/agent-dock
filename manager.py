@@ -67,8 +67,9 @@ def live_companion():
 
 
 def compatible_companion(version):
-    # Beta 9 changes only the panel. Its three Companion scripts match Beta 8.
-    return version == VERSION or (VERSION, version) == ("2.0.0-beta.9", "2.0.0-beta.8")
+    # Panel-only upgrades retain the same Companion protocol and scripts.
+    compatible = {"2.0.0-beta.8", "2.0.0-beta.9", "2.0.0-beta.10"}
+    return version == VERSION or (VERSION in compatible and version in compatible)
 
 
 def extension_change(enable):

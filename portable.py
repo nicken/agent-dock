@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from providers import collect, STORE, ENDED, WAIT, NAMES
 from palette import BG, CARD, MUTED, TEAL, GOLD, INK, LINE, BLUE, RED
+from palette import MARK_WAIT, MARK_RUN, MARK_DONE, MARK_IDLE
 
 PHASE = {"running": "执行中", "approval": "待审批", "input": "待回复", "failed": "失败",
          "completed": "已完成", "interrupted": "已中断", "uncertain": "待确认"}
@@ -33,7 +34,26 @@ class Alerts:
         return fresh
 
 
+def tab_summary(rows):
+    phases = [r["phase"] for r in rows]
+    waiting = sum(p in WAIT for p in phases)
+    running = phases.count("running")
+    completed = phases.count("completed")
+    color = MARK_WAIT if waiting else MARK_RUN if running else MARK_DONE if completed else MARK_IDLE
+    counts = [(waiting, "待处理"), (phases.count("uncertain"), "待确认"),
+              (completed, "已完成"), (sum(p in ENDED for p in phases), "已结束")]
+    detail = next((f"{n} {label}" for n, label in counts if n), "")
+    return color, f"{running} 进行中", detail
+
+
 class TabHover:
+    # Position files store the original 38 x 78 tab. Keep its centre and side.
+    @staticmethod
+    def tab_frame(x, y, width):
+        w, h = 132, 56
+        left = x if x < width / 2 else x + 38 - w
+        return max(0, min(width-w, left)), y + (78-h)//2, w, h
+
     @staticmethod
     def marker_frame(x, y, width):
         # Keep the target centred on the tab's height, even after dragging it inland.
@@ -45,16 +65,17 @@ class TabHover:
 
     def update(self, now, point, x, y, width):
         px, py = point
-        edge = 0 if x < width / 2 else width - 7
+        edge = 0 if x < width / 2 else width - 12
         near = y-12 <= py < y+90
-        inside = (x <= px < x+38 and y <= py < y+78) or (edge <= px < edge+7 and near)
+        inside = (x <= px < x+38 and y <= py < y+78) or (edge <= px < edge+12 and near)
         if self.visible:
-            inside = near and min(x, edge)-4 <= px < max(x+38, edge+7)+4
+            left, _, w, _ = self.tab_frame(x, y, width)
+            inside = near and min(left, edge)-4 <= px < max(left+w, edge+12)+4
         if inside == self.visible:
             self.since = None
         elif self.since is None:
             self.since = now
-        elif now - self.since >= (0.35 if self.visible else 0.12):
+        elif now - self.since >= (0.35 if self.visible else 0.04):
             self.visible = inside
             self.since = None
         return self.visible
@@ -89,18 +110,19 @@ class Panel:
         self.canvas.bind("<ButtonRelease-1>", self.release)
         self.canvas.bind("<Button-3>", self.copy_id)
         self.draw()
-        self.root.after(75, self.track_mouse)
+        self.root.after(50, self.track_mouse)
 
     def track_mouse(self):
         if not self.expanded and not self.start:
             was_visible = self.hover.visible
             if self.hover.update(time.monotonic(), self.root.winfo_pointerxy(), self.x, self.y, self.sw) != was_visible:
                 self.draw()
-        self.root.after(75, self.track_mouse)
+        self.root.after(50, self.track_mouse)
 
     def draw(self):
         c = self.canvas
         c.delete("all")
+        color, title, detail = tab_summary(self.rows)
         self.x, self.y = max(0, min(self.sw-38, self.x)), max(0, min(self.sh-78, self.y))
         if self.expanded:
             self.hover = TabHover()
@@ -108,16 +130,17 @@ class Panel:
             # Resize the same window so the rest of the desktop stays clickable.
             self.left, self.top, w, h = self.hover.marker_frame(self.x, self.y, self.sw)
             self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
-            c.create_line(1, 1, 1, h-2, width=w, fill=TEAL, capstyle="round")
+            c.create_line(1, 1, 1, h-2, width=w, fill=color, capstyle="round")
             return
-        active = sum(r["phase"] not in ENDED for r in self.rows)
         waiting = len(self.alerts.waiting)
-        accent = GOLD if waiting or self.warnings else TEAL
         self.page = min(self.page, max(0, (len(self.rows)-1)//self.per))
         items = self.rows[self.page*self.per:(self.page+1)*self.per]
-        w, h = (352, 88 + 60 * max(1, len(items))) if self.expanded else (38, 78)
-        x = self.x if self.x < self.sw/2 else self.x + 38-w
-        self.left, self.top = max(0, min(self.sw-w, x)), max(0, min(self.sh-h, self.y))
+        if self.expanded:
+            w, h = 352, 88 + 60 * max(1, len(items))
+            x = self.x if self.x < self.sw/2 else self.x + 38-w
+            self.left, self.top = max(0, min(self.sw-w, x)), max(0, min(self.sh-h, self.y))
+        else:
+            self.left, self.top, w, h = self.hover.tab_frame(self.x, self.y, self.sw)
         self.root.geometry(f"{w}x{h}+{self.left}+{self.top}")
         c.create_rectangle(0,0,w-1,h-1,outline=LINE)
         def label(x,y,text,color=INK,size=10,anchor="w",bold=False,limit=None):
@@ -134,14 +157,14 @@ class Panel:
                         lo = mid
                 c.itemconfigure(item, text=text[:lo] + "…")
         if not self.expanded:
-            for n in range(3):
-                y = 13+n*4
-                c.create_line(10,y,19,y+4,28,y,fill=accent,width=2)
-            label(19,43,str(active),INK,13,"center",True)
-            label(19,64,"!" if waiting or self.warnings else ("‹" if self.x>self.sw/2 else "›"),accent,13,"center")
+            c.create_oval(10,24,18,32,fill=color,outline="")
+            label(26,18 if detail else 28,title,INK,10,bold=True,limit=112)
+            if detail:
+                label(26,38,detail,GOLD if waiting else MUTED,9,limit=112)
+            label(119,28,"‹" if self.x>self.sw/2 else "›",MUTED,13,"center")
             return
         label(15,23,"Agent Dock",TEAL,12,bold=True)
-        label(116,23,f"{active} 活跃   {waiting} 待处理",GOLD if waiting else MUTED,9)
+        label(116,23,f"{title}   {waiting} 待处理",GOLD if waiting else MUTED,9,limit=224)
         label(246,23,"设置",TEAL,9,"center")
         label(288,23,"收起",MUTED,9,"center")
         label(330,23,"×",MUTED,15,"center")
@@ -198,7 +221,7 @@ class Panel:
         if self.moved:
             w = self.root.winfo_width()
             self.x = self.left + (w-38 if self.left+w/2 > self.sw/2 else 0)
-            self.y = self.top
+            self.y = self.top if self.expanded else self.top - (78-self.root.winfo_height())//2
             if self.x <= 12:
                 self.x = 0
             if self.x >= self.sw-50:
@@ -300,7 +323,9 @@ def run(test=False):
             panel.hover.visible = True
             panel.draw()
             root.update()
-            assert (root.winfo_width(), root.winfo_height()) == (38, 78)
+            assert (root.winfo_width(), root.winfo_height()) == (132, 56)
+            assert any(panel.canvas.itemcget(k, "text") == "0 进行中"
+                       for k in panel.canvas.find_all() if panel.canvas.type(k) == "text")
             panel.expanded = True
             panel.rows = [dict(app="dsh", title="长标题" * 40, project="sample", phase="input")]
             panel.draw()

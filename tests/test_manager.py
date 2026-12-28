@@ -13,11 +13,12 @@ import native_windows as native
 
 class ManagerTests(unittest.TestCase):
     def test_marker_update_leaves_compatible_companion_installed(self):
-        with patch.object(manager, "VERSION", "2.0.0-beta.9"), \
+        with patch.object(manager, "VERSION", "2.0.0-beta.10"), \
              patch.object(manager, "extensions", return_value={manager.COMPANION: "2.0.0-beta.8"}), \
              patch.object(manager, "invoke") as invoke:
             manager.extension_change(True)
             invoke.assert_not_called()
+            self.assertTrue(manager.compatible_companion("2.0.0-beta.9"))
             self.assertFalse(manager.compatible_companion("2.0.0-beta.7"))
             self.assertFalse(manager.compatible_companion(None))
 

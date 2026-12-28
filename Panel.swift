@@ -62,11 +62,27 @@ final class Board: ObservableObject {
     var pointerInside: () -> Bool = { false }
     var folded: Bool { dock.folded }
     var active: Int { rows.filter { !$0.ended }.count }
+    var running: Int { rows.filter { $0.phase == "running" }.count }
+    var completed: Int { rows.filter { $0.phase == "completed" }.count }
+    var markerColor: Color {
+        if waiting > 0 { return DockTheme.markerWaiting }
+        if running > 0 { return DockTheme.markerRunning }
+        if completed > 0 { return DockTheme.markerDone }
+        return DockTheme.markerIdle
+    }
+    var tabTitle: String { "\(running) 进行中" }
+    var tabDetail: String {
+        if waiting > 0 { return "\(waiting) 待处理" }
+        if uncertain > 0 { return "\(uncertain) 待确认" }
+        if completed > 0 { return "\(completed) 已完成" }
+        if rows.count > active { return "\(rows.count - active) 已结束" }
+        return ""
+    }
     var waiting: Int { rows.filter(\.waiting).count }
     var uncertain: Int { rows.filter { $0.phase == "uncertain" }.count }
     var count: Int { min(6, rows.count) }
     var size: NSSize {
-        if folded { return NSSize(width: 30, height: 72) }
+        if folded { return NSSize(width: 116, height: 52) }
         return NSSize(width: 356, height: 44 + (count == 0 ? 78 : 62 * count) + 32 + (message.isEmpty ? 0 : 32))
     }
     func expand(_ open: Bool) {
@@ -280,13 +296,21 @@ struct Entry: View {
     }
 }
 
+struct EdgeMarker: View {
+    @ObservedObject var board: Board
+    var body: some View {
+        Capsule().fill(board.markerColor)
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.62), lineWidth: 0.5))
+    }
+}
+
 struct PanelView: View {
     @ObservedObject var board: Board
     var header: some View {
         HStack(spacing: 8) {
             Image(systemName: "square.stack.3d.up.fill").foregroundStyle(board.waiting > 0 ? DockTheme.attention : DockTheme.accent)
             if !board.folded { Text("会话").font(.system(size: 15, weight: .bold)) }
-            Text("\(board.active) 进行中").font(.system(size: 12, weight: .medium)).monospacedDigit()
+            Text(board.tabTitle).font(.system(size: 12, weight: .medium)).monospacedDigit()
             if board.waiting > 0 {
                 Text("\(board.waiting) 待处理").foregroundStyle(DockTheme.attention).font(.system(size: 11, weight: .bold))
             } else if !board.dock.highlights.isEmpty {
@@ -323,15 +347,22 @@ struct PanelView: View {
     }
     var tab: some View {
         Button { board.expand(true) } label: {
-            VStack(spacing: 6) {
-                Image(systemName: board.waiting > 0 ? "bell.fill" : "square.stack.3d.up.fill")
-                    .font(.system(size: 13)).foregroundStyle(board.waiting > 0 ? DockTheme.attention : DockTheme.accent)
-                Text("\(board.active)").font(.system(size: 13, weight: .bold)).monospacedDigit()
+            HStack(spacing: 7) {
+                Circle().fill(board.markerColor).frame(width: 8, height: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(board.tabTitle).font(.system(size: 13, weight: .semibold))
+                    if !board.tabDetail.isEmpty {
+                        Text(board.tabDetail).font(.system(size: 11))
+                            .foregroundStyle(board.waiting > 0 ? DockTheme.attention : DockTheme.muted)
+                    }
+                }.lineLimit(1).minimumScaleFactor(0.7).monospacedDigit()
+                Spacer(minLength: 0)
                 Image(systemName: board.left ? "chevron.right" : "chevron.left")
                     .font(.system(size: 10, weight: .bold)).foregroundStyle(DockTheme.muted)
-            }.frame(width: 30, height: 72).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel("展开会话面板")
-         .help("拖动移位，单击展开 · \(board.active) 进行中，\(board.waiting) 待处理")
+            }.padding(.horizontal, 10).frame(width: board.size.width, height: board.size.height)
+             .contentShape(Rectangle())
+        }.buttonStyle(.plain).accessibilityLabel("展开会话面板，\(board.tabTitle)，\(board.tabDetail)")
+         .help("拖动移位，单击展开 · \(board.tabTitle)，\(board.waiting) 待处理")
     }
     var body: some View {
         Group {

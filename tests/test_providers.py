@@ -10,10 +10,31 @@ import unittest
 
 import providers
 import integrations
-from portable import Alerts, TabHover
+from portable import Alerts, TabHover, tab_summary
+from palette import MARK_WAIT, MARK_RUN, MARK_DONE, MARK_IDLE
 
 
 class HoverTests(unittest.TestCase):
+    def test_status_and_counter(self):
+        def summary(*phases):
+            return tab_summary([dict(phase=p) for p in phases])
+        self.assertEqual(summary(), (MARK_IDLE, "0 进行中", ""))
+        self.assertEqual(summary("failed", "interrupted"), (MARK_IDLE, "0 进行中", "2 已结束"))
+        self.assertEqual(summary("completed"), (MARK_DONE, "0 进行中", "1 已完成"))
+        self.assertEqual(summary("completed", "running"), (MARK_RUN, "1 进行中", "1 已完成"))
+        self.assertEqual(summary("uncertain", "running"), (MARK_RUN, "1 进行中", "1 待确认"))
+        self.assertEqual(summary("input", "approval", "running", "completed"),
+                         (MARK_WAIT, "1 进行中", "2 待处理"))
+
+    def test_count_tab_on_brief_hover(self):
+        hover = TabHover()
+        self.assertFalse(hover.update(.05, (1, 215), 0, 190, 1200))
+        self.assertTrue(hover.update(.10, (1, 215), 0, 190, 1200))
+        self.assertTrue(hover.update(.2, (100, 215), 0, 190, 1200))
+        self.assertTrue(hover.update(.7, (100, 215), 0, 190, 1200))
+        self.assertTrue(hover.update(.8, (400, 215), 0, 190, 1200))
+        self.assertFalse(hover.update(1.2, (400, 215), 0, 190, 1200))
+
     def test_edge_marker(self):
         for x, edge in [(0, 0), (240, 0), (880, 1197), (1162, 1197)]:
             left, top, w, h = TabHover.marker_frame(x, 190, 1200)

@@ -21,6 +21,18 @@ final class FloatingPanel: NSPanel {}
             board.update(scan: true)
         }
         let many = (0..<9).map { row("run-\($0)", "running") }
+        let counter = Board()
+        precondition(counter.markerColor == DockTheme.markerIdle && counter.tabTitle == "0 进行中")
+        counter.rows = [row("fail","failed"), row("stop","interrupted")]
+        precondition(counter.markerColor == DockTheme.markerIdle && counter.tabDetail == "2 已结束")
+        counter.rows = [row("ok","completed")]
+        precondition(counter.markerColor == DockTheme.markerDone && counter.tabDetail == "1 已完成")
+        counter.rows += many + [row("maybe","uncertain")]
+        precondition(counter.markerColor == DockTheme.markerRunning && counter.tabTitle == "9 进行中")
+        precondition(counter.tabDetail == "1 待确认")
+        counter.rows += [row("approval","approval"), row("input","input")]
+        precondition(counter.markerColor == DockTheme.markerWaiting && counter.tabTitle == "9 进行中")
+        precondition(counter.tabDetail == "2 待处理")
         let old = row("old", "completed")
         tick(0, many + [old, row("a","running")])
         precondition(shown == 0 && board.folded)

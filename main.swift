@@ -89,8 +89,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         marker.backgroundColor = .clear
         marker.hasShadow = false
         marker.ignoresMouseEvents = true
-        let mark = NSHostingView(rootView: Capsule().fill(DockTheme.accent)
-            .overlay(Capsule().strokeBorder(Color.white.opacity(0.62), lineWidth: 0.5)))
+        let mark = NSHostingView(rootView: EdgeMarker(board: board))
         mark.sizingOptions = []
         marker.contentView = mark
         panel.delegate = self
@@ -123,9 +122,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         board.reveal = { [weak self] in self?.panel.orderFrontRegardless() }
         board.changed = { [weak self] in self?.layout() }
         layout()
-        hoverTimer = Timer.scheduledTimer(withTimeInterval: 0.075, repeats: true) { [weak self] _ in
+        let pointerTimer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
             self?.updateVisibility()
         }
+        RunLoop.main.add(pointerTimer, forMode: .common)
+        hoverTimer = pointerTimer
         board.refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.board.refresh() }
     }
@@ -135,7 +136,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let position = PanelPosition(dropped: frame, on: screen)
         board.left = position.left
         board.gap = position.gap
-        anchor = NSPoint(x: screen.midX, y: position.top)
+        anchor = NSPoint(x: screen.midX, y: min(screen.maxY, position.top + tabInset))
         UserDefaults.standard.set(board.left, forKey: "dockLeft")
         UserDefaults.standard.set(Double(board.gap), forKey: "dockGap")
         UserDefaults.standard.set(NSStringFromPoint(anchor), forKey: "dockAnchor")
@@ -145,10 +146,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
               w.frame != targetFrame, !w.trackingTab, !board.folded, let screen = w.screen else { return }
         remember(w.frame, on: screen.visibleFrame)
     }
+    // The stored anchor was the top of the old 72 pt tab. Preserve its centre.
+    var tabInset: CGFloat { board.folded ? (72 - board.size.height) / 2 : 0 }
     func layout() {
         guard !panel.trackingTab,
               let screen = (NSScreen.screens.first { $0.visibleFrame.contains(NSPoint(x: anchor.x-1, y: anchor.y-1)) } ?? NSScreen.main)?.visibleFrame else { return }
-        let position = PanelPosition(left: board.left, gap: board.gap, top: anchor.y)
+        let position = PanelPosition(left: board.left, gap: board.gap, top: anchor.y - tabInset)
         let rect = position.frame(size: board.size, on: screen, folded: board.folded)
         dockScreen = screen
         targetFrame = rect

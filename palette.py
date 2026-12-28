@@ -2,3 +2,4 @@
 BG, CARD, LINE = "#ffffff", "#f4f7fa", "#d6e0e7"
 INK, MUTED = "#192b3d", "#53677a"
 TEAL, GOLD, BLUE, RED = "#087664", "#995006", "#225eaa", "#b53542"
+MARK_WAIT, MARK_RUN, MARK_DONE, MARK_IDLE = "#f47b14", "#2674ed", "#12a365", "#8a98a8"
