@@ -63,7 +63,7 @@ Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -
 
 分支推送和 PR 的变更如果全部是 `.md` 文件或位于根目录的 `docs/` 下，[三端工作流](../.github/workflows/build.yml)会跳过本次运行。例如，只改 `README.md` 和 `docs/preview.png` 会跳过，同时改动 `main.swift`、`VERSION` 或工作流配置中的任一文件就会构建。
 
-推送匹配 `v*-beta.*` 的标签仍会执行三端构建、校验和预发布。需要单独验证文档打包时，可在 GitHub Actions 手动运行该工作流。手动运行会构建三端安装包，不会发布版本。
+推送匹配 `v*-beta.*` 的标签时，优先复用 `main` 上同一提交的三端安装包。只改文档的提交如果没有对应构建，打标签时仍会构建三端，不会借用上一个提交的安装包。需要单独验证文档打包时，可在 GitHub Actions 手动运行该工作流。手动运行会构建三端安装包，不会发布版本。
 
 ## 发布门槛
 
@@ -75,6 +75,9 @@ Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -
 ## GitHub 自动预发布
 
 1. 推送已审核的 `main` 至 `origin`，记录发布提交的完整 SHA。若分支构建已触发，检查该提交的三端 desktop 和 stage 作业。stage 只收录三个白名单安装包，核对各自的 SHA-256，生成一份清单。
-2. 确认准许对外发布后，核对目标提交中的 VERSION，在该提交上创建一个带 v 前缀的附注标签，例如 `v2.0.0-beta.11`。仅推送本次标签，不使用 `--tags`。工作流重新构建，核对标签格式、版本、main 历史归属和三份清单。
-3. 仅 prerelease 作业有 contents 写权限。使用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 按已有标签建立预发布并上传三个安装包和 SHA256SUMS。失败时检查工作流日志及是否存在草稿，禁止移动已发标签或覆盖现有资产。版本内容有变动时递增版本。
+2. 确认准许对外发布后，核对目标提交中的 VERSION，在该提交上创建一个带 v 前缀的附注标签，例如 `v2.0.0-beta.11`。仅推送本次标签，不使用 `--tags`。只读作业 `reuse` 核对标签格式、版本和提交是否属于 `main` 历史，只查找本仓库 `build.yml` 由 `main` 推送触发且完整 SHA 一致的运行。
+   - 构建成功且 `verified-downloads` 有效时，核对来源、归档摘要、三个安装包的文件名和 SHA-256。通过后跳过 `desktop` 和 `stage`，在 `reuse` 日志中可查到来源运行编号和产物编号。
+   - 首次查不到运行时等 10 秒再查。若仍未找到、构建已失败或取消、产物已过期或被删除，则执行三端构建和 `stage` 校验。
+   - 若构建正在排队或执行，每 30 秒检查一次，最多等待 45 分钟。超时或查询出错时停止，可在排查后重试标签工作流。来源或校验不符时同样停止发布。
+3. 仅 `prerelease` 作业有 contents 写权限。它再次验证 SHA256SUMS，使用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 按已有标签建立预发布并上传三个安装包和 SHA256SUMS。失败时检查工作流日志及是否存在草稿，禁止移动已发标签或覆盖现有资产。版本内容有变动时递增版本。
 4. 下载发布资产后，在下载目录使用 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可用 `Get-FileHash -Algorithm SHA256` 对照目标文件。CI 与本地独立构建，请各自使用配套清单。

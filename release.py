@@ -6,14 +6,17 @@ import shutil
 import sys
 
 
-def stage(tag, root, target, version):
+def packages(tag, version):
     if tag != "v" + version or not re.fullmatch(r"v\d+\.\d+\.\d+-beta\.\d+", tag):
         raise ValueError("Expected a beta tag matching VERSION")
     suffixes = {"macOS": "macOS-arm64.zip", "windows": "windows-x64.zip", "ubuntu": "ubuntu-x64.tar.gz"}
+    return {system: f"AgentDock-{version}-{suffix}" for system, suffix in suffixes.items()}
+
+
+def stage(tag, root, target, version):
     checks = []
-    for system, suffix in suffixes.items():
+    for system, name in packages(tag, version).items():
         folder = root / ("AgentDock-" + system)
-        name = f"AgentDock-{version}-{suffix}"
         archive = folder / name
         manifest = folder / "SHA256SUMS"
         if folder.is_symlink() or archive.is_symlink() or manifest.is_symlink() or not archive.stat().st_size:

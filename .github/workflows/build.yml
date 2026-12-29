@@ -14,7 +14,41 @@ on:
 permissions:
   contents: read
 jobs:
+  reuse:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reused: ${{ steps.lookup.outputs.reused }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check release commit and find verified main packages
+        id: lookup
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          python3 -B reuse.py
+      - uses: actions/upload-artifact@v4
+        if: steps.lookup.outputs.reused == 'true'
+        with:
+          name: verified-downloads
+          path: publish/
+          if-no-files-found: error
+
   desktop:
+    needs: reuse
+    # Non-tag events skip the lookup. A tag must explicitly request a rebuild.
+    if: >-
+      !cancelled() &&
+      (needs.reuse.result == 'skipped' ||
+       (needs.reuse.result == 'success' && needs.reuse.outputs.reused == 'false'))
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +114,7 @@ jobs:
   stage:
     needs: desktop
     runs-on: ubuntu-24.04
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && github.event_name == 'push' && needs.desktop.result == 'success' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,8 +140,12 @@ jobs:
           if-no-files-found: error
 
   prerelease:
-    needs: stage
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [reuse, stage]
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref_type == 'tag' &&
+      needs.reuse.result == 'success' &&
+      ((needs.reuse.outputs.reused == 'true' && needs.stage.result == 'skipped') ||
+       (needs.reuse.outputs.reused == 'false' && needs.stage.result == 'success'))
     runs-on: ubuntu-24.04
     permissions:
       contents: write
