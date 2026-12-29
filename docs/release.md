@@ -13,6 +13,8 @@
 
 根目录执行 `bash verify.sh`。依赖 Python 3.13 和 Node.js 22 或更新版本。macOS 还需要 Xcode Command Line Tools，额外执行原有的 Python 测试与浮窗与设置页的 Swift 测试。可运行 `python3 -IB monitor.py --check` 作只读诊断。涉及会话的测试只使用合成数据和临时配置。
 
+在有桌面的 Mac 上运行 `TEST_SPACES=1 bash verify.sh`，额外检查细线、悬停、移开、单击、菜单和模拟提醒是否使用同一个可见窗口。再切换实际桌面，按路线图复查。该测试不会切换系统桌面。
+
 ## 首页预览
 
 在 Mac 上用合成会话重新渲染预览。图中标题和项目名均为示例。配色由 Theme.swift 与 palette.py 维护，浅底深字，待处理为橙色，进行中为蓝色，完成为青绿色，错误为红色。所有状态同时显示文字。

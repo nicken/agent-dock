@@ -68,7 +68,7 @@ def live_companion():
 
 def compatible_companion(version):
     # Panel-only upgrades retain the same Companion protocol and scripts.
-    compatible = {"2.0.0-beta.8", "2.0.0-beta.9", "2.0.0-beta.10"}
+    compatible = {"2.0.0-beta.8", "2.0.0-beta.9", "2.0.0-beta.10", "2.0.0-beta.11"}
     return version == VERSION or (VERSION in compatible and version in compatible)
 
 

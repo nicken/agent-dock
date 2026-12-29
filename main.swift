@@ -36,8 +36,8 @@ final class FloatingPanel: NSPanel {
 final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let board = Board()
     var panel: FloatingPanel!
-    let marker = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
-                         backing: .buffered, defer: false)
+    private lazy var marker = NSHostingView(rootView: EdgeMarker(board: board))
+    private lazy var content = NSHostingView(rootView: PanelView(board: board))
     var item: NSStatusItem!
     var timer: Timer?
     var hoverTimer: Timer?
@@ -65,6 +65,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     func applicationDidFinishLaunching(_ note: Notification) {
+        setUpWindows()
+        let pointerTimer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+            self?.updateVisibility()
+        }
+        RunLoop.main.add(pointerTimer, forMode: .common)
+        hoverTimer = pointerTimer
+        board.refresh()
+        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.board.refresh() }
+    }
+
+    func setUpWindows() {
         NSApp.setActivationPolicy(.accessory)
         let screen = NSScreen.main!.visibleFrame
         anchor = NSPoint(x: screen.maxX - 20, y: screen.maxY - 110)
@@ -78,20 +89,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.backgroundColor = .clear
         panel.isOpaque = false
         panel.level = .floating
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.hidesOnDeactivate = false
         panel.isFloatingPanel = true
-        panel.hasShadow = true
-        marker.level = panel.level
-        marker.collectionBehavior = panel.collectionBehavior
-        marker.hidesOnDeactivate = false
-        marker.isOpaque = false
-        marker.backgroundColor = .clear
-        marker.hasShadow = false
-        marker.ignoresMouseEvents = true
-        let mark = NSHostingView(rootView: EdgeMarker(board: board))
-        mark.sizingOptions = []
-        marker.contentView = mark
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        marker.sizingOptions = []
+        content.sizingOptions = []
         panel.delegate = self
         panel.isMovableByWindowBackground = false
         panel.isTab = { [weak self] in self?.board.folded == true }
@@ -102,9 +104,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
             if let screen { self.remember(frame, on: screen.visibleFrame) }
             self.layout()
         }
-        let host = NSHostingView(rootView: PanelView(board: board))
-        host.sizingOptions = []
-        panel.contentView = host
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(spaceChanged),
+            name: NSWorkspace.activeSpaceDidChangeNotification, object: nil)
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "square.stack.3d.up", accessibilityDescription: "Agent Dock")
         item.button?.target = self
@@ -122,16 +123,21 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         board.reveal = { [weak self] in self?.panel.orderFrontRegardless() }
         board.changed = { [weak self] in self?.layout() }
         layout()
-        let pointerTimer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
-            self?.updateVisibility()
-        }
-        RunLoop.main.add(pointerTimer, forMode: .common)
-        hoverTimer = pointerTimer
-        board.refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.board.refresh() }
     }
 
     func applicationDidChangeScreenParameters(_ notification: Notification) { if panel != nil { layout() } }
+    @objc func spaceChanged() {
+        layout()
+        ensureActiveSpace()
+    }
+    private func ensureActiveSpace() {
+        // A Space switch can leave an ordered window outside the active Space.
+        if panel.isVisible && !panel.isOnActiveSpace {
+            panel.collectionBehavior.remove(.canJoinAllSpaces)
+            panel.collectionBehavior.insert(.canJoinAllSpaces)
+            panel.orderFrontRegardless()
+        }
+    }
     func remember(_ frame: NSRect, on screen: NSRect) {
         let position = PanelPosition(dropped: frame, on: screen)
         board.left = position.left
@@ -155,33 +161,39 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let rect = position.frame(size: board.size, on: screen, folded: board.folded)
         dockScreen = screen
         targetFrame = rect
-        if board.folded {
-            let frame = TabHover.markerFrame(tab: rect, screen: screen)
-            if marker.frame != frame { marker.setFrame(frame, display: true) }
-        }
-        if panel.frame != rect {
-            adjusting = true
-            panel.setFrame(rect, display: true)
-            adjusting = false
-        }
         item.button?.title = board.waiting > 0 ? " \(board.waiting)!" : " \(board.active)"
-        updateVisibility()
+        updateVisibility(relayout: true)
     }
-    func updateVisibility() {
+    func updateVisibility(point: NSPoint = NSEvent.mouseLocation, now: Date = Date(), relayout: Bool = false) {
         guard !panel.trackingTab else { return }
         let show: Bool
         if board.folded && !menuOnly {
-            show = hover.update(point: NSEvent.mouseLocation, tab: targetFrame, screen: dockScreen, now: Date())
+            show = hover.update(point: point, tab: targetFrame, screen: dockScreen, now: now)
         } else {
             hover = TabHover()
             show = !board.folded
         }
-        let showMarker = board.folded && !menuOnly && !show
-        if marker.isVisible != showMarker {
-            if showMarker { marker.orderFrontRegardless() } else { marker.orderOut(nil) }
+        if !show && menuOnly {
+            if panel.isVisible { panel.orderOut(nil) }
+            return
         }
-        if panel.isVisible != show {
-            if show { panel.orderFrontRegardless() } else { panel.orderOut(nil) }
+        // Keep one window ordered across Spaces. Swapping two panels with orderOut
+        // can strand the interactive one in the Space where it was last used.
+        let view: NSView = show ? content : marker
+        let frame = show ? targetFrame : TabHover.markerFrame(tab: targetFrame, screen: dockScreen)
+        if panel.contentView !== view || (relayout && panel.frame != frame) {
+            adjusting = true
+            if panel.contentView !== view {
+                panel.ignoresMouseEvents = !show
+                panel.hasShadow = show
+                panel.contentView = view
+            }
+            panel.setFrame(frame, display: true)
+            adjusting = false
+        }
+        if !panel.isVisible {
+            panel.orderFrontRegardless()
+            ensureActiveSpace()
         }
     }
     @objc func toggle() {
@@ -197,6 +209,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 }
 
+#if SPACES_TESTS
+SpacesTests.run()
+#else
 if CommandLine.arguments.contains("--check") {
     let data = Snapshot.read()
     for row in data.rows { print(row.source, row.label, row.id.prefix(8), row.bridgeWindow != nil ? "Companion" : (row.url?.scheme ?? "TTY")) }
@@ -225,3 +240,4 @@ let app = NSApplication.shared
 let delegate = App()
 app.delegate = delegate
 app.run()
+#endif
