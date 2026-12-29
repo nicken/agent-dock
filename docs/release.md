@@ -55,9 +55,15 @@ Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -
 
 从 `main` 建立开发分支，完成测试和审阅后将改动合入同一仓库的 `main`。直接在通过验证的提交上打标签，无需导出源码、同步另一个目录或重复提交。公开历史从 Beta 5 开始，早期开发历史单独离线保存。不要导入旧仓库的分支和同名标签。
 
-维护者发布前核对 `git remote get-url origin`、`git status -sb`、`git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT`。维护者本地仓库沿用项目身份 `Agent Dock Contributors <contributors@agentdock.invalid>`，无需修改全局 Git 配置。公开分支也会触发构建，推送前检查所有待推送提交中的身份、路径和敏感数据。
+维护者发布前核对 `git remote get-url origin`、`git status -sb`、`git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT`。维护者本地仓库沿用项目身份 `Agent Dock Contributors <contributors@agentdock.invalid>`，无需修改全局 Git 配置。推送前检查所有待推送提交中的身份、路径和敏感数据。
 
 变更应用标识时须考虑用户偏好迁移和 macOS 的自动化权限。旧扩展 ID、旧缓存名和旧应用标识只用于兼容和卸载，不用于新安装的身份。
+
+## 构建触发条件
+
+分支推送和 PR 的变更如果全部是 `.md` 文件或位于根目录的 `docs/` 下，[三端工作流](../.github/workflows/build.yml)会跳过本次运行。例如，只改 `README.md` 和 `docs/preview.png` 会跳过，同时改动 `main.swift`、`VERSION` 或工作流配置中的任一文件就会构建。
+
+推送匹配 `v*-beta.*` 的标签仍会执行三端构建、校验和预发布。需要单独验证文档打包时，可在 GitHub Actions 手动运行该工作流。手动运行会构建三端安装包，不会发布版本。
 
 ## 发布门槛
 
@@ -68,7 +74,7 @@ Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -
 
 ## GitHub 自动预发布
 
-1. 推送已审核的 `main` 至 `origin`，记录发布提交的完整 SHA。检查该提交的三端 desktop 和 stage 作业。stage 只收录三个白名单安装包，核对各自的 SHA-256，生成一份清单。
+1. 推送已审核的 `main` 至 `origin`，记录发布提交的完整 SHA。若分支构建已触发，检查该提交的三端 desktop 和 stage 作业。stage 只收录三个白名单安装包，核对各自的 SHA-256，生成一份清单。
 2. 确认准许对外发布后，核对目标提交中的 VERSION，在该提交上创建一个带 v 前缀的附注标签，例如 `v2.0.0-beta.11`。仅推送本次标签，不使用 `--tags`。工作流重新构建，核对标签格式、版本、main 历史归属和三份清单。
 3. 仅 prerelease 作业有 contents 写权限。使用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 按已有标签建立预发布并上传三个安装包和 SHA256SUMS。失败时检查工作流日志及是否存在草稿，禁止移动已发标签或覆盖现有资产。版本内容有变动时递增版本。
 4. 下载发布资产后，在下载目录使用 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可用 `Get-FileHash -Algorithm SHA256` 对照目标文件。CI 与本地独立构建，请各自使用配套清单。
