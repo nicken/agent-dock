@@ -6,8 +6,8 @@
 
 - main 保持可构建，功能用 feat/主题，修复用 fix/主题。提交按 feat、fix、test、docs、build 分组。合并前审阅测试结果与配置影响。
 - 接入、界面或打包变更与对应文档同一次合并。README 只保留用户入口和能力表。安装步骤归 setup，状态与隐私归 architecture，验收归 roadmap。版本变化写入 CHANGELOG。
-- 版本取自 VERSION。预发布示例为 2.0.0-beta.1。更新 Info.plist 的三段数值版号并递增构建号。通过验收后建立同名带 v 前缀的附注标签，不复用标签。v1.4.0 对应原始 Mac 源码。
-- 不提交 dist、构建缓存、个人配置、真实会话、证书或令牌。公开仓库为 [nicken/agent-dock](https://github.com/nicken/agent-dock)，只从独立发布仓库推送。项目代码采用 MIT。随包的第三方运行时按其自身许可分发。
+- 版本取自 VERSION。预发布示例为 2.0.0-beta.11。更新 Info.plist 的三段数值版号并递增构建号。通过验收后建立同名带 v 前缀的附注标签，不复用标签。
+- 开发、测试和发布统一使用 [nicken/agent-dock](https://github.com/nicken/agent-dock)。不提交 dist、构建缓存、个人配置、真实会话、证书或令牌。项目代码采用 MIT。随包的第三方运行时按其自身许可分发。
 
 ## 测试
 
@@ -51,9 +51,11 @@ python3 -B package.py build/runtimes
 
 Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -B tests/audit_package.py` 检查本版所有压缩包，可追加需要排除的字符串作为参数。若同时打三端，先运行 Mac 构建，再运行 package.py 汇总当版校验清单。运行时来自 [uv 管理的 Python](https://docs.astral.sh/uv/guides/install-python/)，保留所带许可证。macOS 核心由 [PyInstaller](https://pyinstaller.org/en/stable/usage.html) 构建。正式分发前核对每个平台的第三方许可与清单。
 
-## 本地发布快照
+## 单仓开发与发布
 
-在独立的空目录用 `git archive HEAD` 导出已跟踪文件，初始化独立的 main 分支。发布仓库局部设置作者为 Agent Dock Contributors，邮箱为 contributors@agentdock.invalid。首个提交不继承开发仓库对象或远端。核对树哈希、提交与标签作者、路径、敏感数据和归档清单。使用发布仓库生成源码包。后续版本在发布仓库追加已审核的源码变化，避免合并开发仓库的历史。
+从 `main` 建立开发分支，完成测试和审阅后将改动合入同一仓库的 `main`。直接在通过验证的提交上打标签，无需导出源码、同步另一个目录或重复提交。公开历史从 Beta 5 开始，早期开发历史单独离线保存。不要导入旧仓库的分支和同名标签。
+
+维护者发布前核对 `git remote get-url origin`、`git status -sb`、`git var GIT_AUTHOR_IDENT` 和 `git var GIT_COMMITTER_IDENT`。维护者本地仓库沿用项目身份 `Agent Dock Contributors <contributors@agentdock.invalid>`，无需修改全局 Git 配置。公开分支也会触发构建，推送前检查所有待推送提交中的身份、路径和敏感数据。
 
 变更应用标识时须考虑用户偏好迁移和 macOS 的自动化权限。旧扩展 ID、旧缓存名和旧应用标识只用于兼容和卸载，不用于新安装的身份。
 
@@ -66,7 +68,7 @@ Ubuntu 包会将 Python 构建目录替换成运行时前缀。执行 `python3 -
 
 ## GitHub 自动预发布
 
-1. 在独立发布仓库提交已核验的源码，推送 main。检查三端 desktop 和 stage 作业。stage 只收录三个白名单安装包，核对各自的 SHA-256，生成一份清单。
-2. 确认准许对外发布后，为该提交创建与 VERSION 完全一致的附注标签，例如 `v2.0.0-beta.7`。单独推送此标签。工作流重新构建，核对标签格式、版本、main 历史归属和三份清单。
+1. 推送已审核的 `main` 至 `origin`，记录发布提交的完整 SHA。检查该提交的三端 desktop 和 stage 作业。stage 只收录三个白名单安装包，核对各自的 SHA-256，生成一份清单。
+2. 确认准许对外发布后，核对目标提交中的 VERSION，在该提交上创建一个带 v 前缀的附注标签，例如 `v2.0.0-beta.11`。仅推送本次标签，不使用 `--tags`。工作流重新构建，核对标签格式、版本、main 历史归属和三份清单。
 3. 仅 prerelease 作业有 contents 写权限。使用 [GitHub CLI](https://cli.github.com/manual/gh_release_create) 按已有标签建立预发布并上传三个安装包和 SHA256SUMS。失败时检查工作流日志及是否存在草稿，禁止移动已发标签或覆盖现有资产。版本内容有变动时递增版本。
 4. 下载发布资产后，在下载目录使用 `shasum -a 256 -c SHA256SUMS` 或 `sha256sum -c SHA256SUMS`。Windows 可用 `Get-FileHash -Algorithm SHA256` 对照目标文件。CI 与本地独立构建，请各自使用配套清单。

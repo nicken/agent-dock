@@ -41,4 +41,4 @@ Ubuntu 窗口定位需要 X11、wmctrl 和 xprop。原生 Wayland、远程窗口
 
 当前为测试版，Mac 采用本地签名，尚未公证。Windows 包需要实机验收。请核对包来源和校验清单，不要关闭系统防护。
 
-[安装、迁移与卸载](docs/setup.md) · [Mac 操作](docs/legacy-mac.md) · [数据与隐私](docs/architecture.md) · [构建与测试](docs/release.md) · [路线图](docs/roadmap.md) · [变更记录](CHANGELOG.md)
+[安装、迁移与卸载](docs/setup.md) · [Mac 操作](docs/legacy-mac.md) · [数据与隐私](docs/architecture.md) · [开发、测试与发布](docs/release.md) · [路线图](docs/roadmap.md) · [变更记录](CHANGELOG.md)
